@@ -3,7 +3,7 @@ import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProviderError } from '@shared/errors'
 import { Secret } from '@shared/secret'
-import { readSignInCookies, requestToken } from './auth'
+import { EA_SIGN_IN_URL, readSignInCookies, requestToken } from './auth'
 
 const TOKEN_URL =
   'https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token&redirect_uri=nucleus:rest&prompt=none'
@@ -43,6 +43,19 @@ async function errorFrom(request: Promise<unknown>): Promise<ProviderError> {
   if (!(error instanceof ProviderError)) throw new Error(`expected a ProviderError, got ${error}`)
   return error
 }
+
+describe('EA_SIGN_IN_URL', () => {
+  it("opens EA's sign-in for the ea.com website, which returns to its auth page", () => {
+    const url = new URL(EA_SIGN_IN_URL)
+
+    expect(url.origin + url.pathname).toBe('https://accounts.ea.com/connect/auth')
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      client_id: 'DX_DROP_JS_WEB_APP',
+      response_type: 'token',
+      redirect_uri: 'https://www.ea.com/static-pages/auth.html',
+    })
+  })
+})
 
 describe('readSignInCookies', () => {
   it('keeps only the three sign-in cookies, as one secret', () => {
