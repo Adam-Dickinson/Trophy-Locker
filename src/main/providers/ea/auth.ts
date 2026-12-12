@@ -5,6 +5,12 @@ import type { BrowserCookie } from '../browser-cookie'
 import { eaFetch } from './api'
 import { check } from './parse'
 
+export const EA_SIGN_IN_URL = `https://accounts.ea.com/connect/auth?${new URLSearchParams({
+  client_id: 'DX_DROP_JS_WEB_APP',
+  response_type: 'token',
+  redirect_uri: 'https://www.ea.com/static-pages/auth.html',
+}).toString()}`
+
 const TOKEN_URL =
   'https://accounts.ea.com/connect/auth?client_id=ORIGIN_JS_SDK&response_type=token&redirect_uri=nucleus:rest&prompt=none'
 const BROWSER_USER_AGENT =

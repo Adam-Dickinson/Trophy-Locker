@@ -8,10 +8,9 @@ import {
   SIGN_IN_TIMEOUT_MS,
 } from './cookie-sign-in'
 import type { BrowserCookie } from './providers/browser-cookie'
-import { readSignInCookies } from './providers/ea/auth'
+import { isEaAddress } from './navigation'
+import { EA_SIGN_IN_URL, readSignInCookies } from './providers/ea/auth'
 import { SignInError } from './sign-in-error'
-
-const SIGN_IN_URL = 'https://www.ea.com/login'
 
 const SIGNED_IN: readonly BrowserCookie[] = [
   { name: 'sid', value: 's-1' },
@@ -64,7 +63,12 @@ afterEach(() => {
 })
 
 function signIn(): CookieSignIn {
-  return new CookieSignIn({ service: 'EA', url: SIGN_IN_URL, read: readSignInCookies, openWindow })
+  return new CookieSignIn({
+    service: 'EA',
+    url: EA_SIGN_IN_URL,
+    read: readSignInCookies,
+    openWindow,
+  })
 }
 
 function cookiesOf(secret: Secret): unknown {
@@ -88,7 +92,7 @@ describe('CookieSignIn', () => {
     window?.arriveHome(SIGNED_IN)
     const cookies = await running
 
-    expect(openWindow).toHaveBeenCalledWith(SIGN_IN_URL)
+    expect(openWindow).toHaveBeenCalledWith(EA_SIGN_IN_URL)
     expect(cookies).toBeInstanceOf(Secret)
     expect(cookiesOf(cookies)).toEqual({ sid: 's-1', remid: 'r-1', _nx_mpcid: 'm-1' })
     expect(window?.closeCalls).toBe(1)
@@ -167,6 +171,13 @@ describe('isBackHome', () => {
       expect(backOnEa(address)).toBe(true)
     },
   )
+
+  it("counts the address EA's sign-in returns to, on a page the EA window may open", () => {
+    const returnTo = `${new URL(EA_SIGN_IN_URL).searchParams.get('redirect_uri')}#access_token=t&expires_in=14399`
+
+    expect(isEaAddress(returnTo)).toBe(true)
+    expect(backOnEa(returnTo)).toBe(true)
+  })
 
   it.each([
     'https://www.ea.com/login',
