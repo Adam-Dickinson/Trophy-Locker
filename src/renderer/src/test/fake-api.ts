@@ -44,6 +44,9 @@ export function fakeApi(overrides: Partial<TrophyLockerApi> = {}): TrophyLockerA
     setLogLevel: vi.fn().mockResolvedValue({ level: 'info', available: true }),
     readLogs: vi.fn().mockResolvedValue([]),
     openLogsFolder: vi.fn().mockResolvedValue(undefined),
+    getFeedbackPromptDue: vi.fn().mockResolvedValue(false),
+    answerFeedbackPrompt: vi.fn().mockResolvedValue(undefined),
+    sendFeedback: vi.fn().mockResolvedValue({ ok: true }),
     getStartupSettings: vi.fn().mockResolvedValue({ available: false, enabled: false }),
     setStartWithWindows: vi.fn().mockResolvedValue({ available: false, enabled: false }),
     getUpdateState: vi.fn().mockResolvedValue({

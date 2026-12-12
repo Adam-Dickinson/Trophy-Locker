@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { AppInfo, Profile } from '@shared/ipc'
 import { ArtworkCard } from './ArtworkCard'
 import { DataCard } from './DataCard'
+import { FeedbackCard } from './FeedbackCard'
 import { LogsCard } from './LogsCard'
 import { NotificationsCard } from './NotificationsCard'
 import { ProfileCard } from './ProfileCard'
@@ -42,6 +43,7 @@ export function Settings({ profile, onRename }: SettingsProps) {
         <StartupCard />
         <LogsCard />
         <UpdatesCard />
+        <FeedbackCard />
         {info && (
           <p className="text-sm text-fg-subtle">
             Trophy Locker v{info.version} · database schema {info.schemaVersion}

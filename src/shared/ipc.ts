@@ -1,4 +1,5 @@
 import type { DashboardStats } from './dashboard'
+import type { FeedbackAnswer, FeedbackInput, FeedbackResult } from './feedback'
 import type { ActivityPage, GameDetail, LibraryGame } from './library'
 import type { EmulatorId, EmulatorProgram, InstalledEntry, PlayResult } from './launch'
 import type { LogEntry, LogLevel, LogSettings, StartupSettings } from './logs'
@@ -54,6 +55,9 @@ export const IPC = {
   installUpdate: 'updates:install',
   dismissUpdate: 'updates:dismiss',
   setAutoCheck: 'updates:set-auto-check',
+  getFeedbackPromptDue: 'feedback:get-due',
+  answerFeedbackPrompt: 'feedback:answer',
+  sendFeedback: 'feedback:send',
   updateStateChanged: 'updates:state-changed',
   listLibrary: 'library:list',
   getGame: 'library:get-game',
@@ -390,6 +394,9 @@ export interface TrophyLockerApi {
   dismissUpdate(): Promise<UpdateState>
   setAutoCheck(on: boolean): Promise<UpdateState>
   onUpdateStateChanged(listener: (state: UpdateState) => void): () => void
+  getFeedbackPromptDue(): Promise<boolean>
+  answerFeedbackPrompt(answer: FeedbackAnswer): Promise<void>
+  sendFeedback(input: FeedbackInput): Promise<FeedbackResult>
   listLibrary(): Promise<LibraryGame[]>
   getGame(id: number): Promise<GameDetail | null>
   mergeGames(input: MergeGamesInput): Promise<void>
