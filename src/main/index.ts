@@ -55,7 +55,7 @@ import { createNativeToaster } from './native-toast'
 import { NotificationService, unlockToast } from './notifications'
 import { OverlayService } from './overlay-service'
 import { EaProvider } from './providers/ea'
-import { readSignInCookies } from './providers/ea/auth'
+import { EA_SIGN_IN_URL, readSignInCookies } from './providers/ea/auth'
 import { EpicProvider } from './providers/epic'
 import { EPIC_SIGN_IN_URL } from './providers/epic/auth'
 import { LOCAL_FILES } from './providers/local-files'
@@ -118,7 +118,6 @@ import { describeUnlockTiming } from './unlock-timing'
 import { createMainWindow, createOverlayWindow } from './windows'
 import { XboxSignIn } from './xbox-sign-in'
 
-const EA_SIGN_IN_URL = 'https://www.ea.com/login'
 const EA_SIGN_IN_PAGE: CookieSignInPage = {
   title: 'Sign in to EA',
   isSignedIn: isBackHome('https://www.ea.com'),
