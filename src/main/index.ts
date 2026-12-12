@@ -1,10 +1,12 @@
 import { access, mkdir, writeFile } from 'node:fs/promises'
+import { release } from 'node:os'
 import { join } from 'node:path'
 import {
   app,
   BrowserWindow,
   dialog,
   Menu,
+  net,
   Notification,
   protocol,
   safeStorage,
@@ -46,6 +48,8 @@ import { openAppPackage, spawnDetached } from './launch/spawn'
 import { startTarget } from './launch/start'
 import { createXboxInstallAdapter } from './launch/xbox'
 import { isEaAddress, isSonyAddress, isSteamAddress, mayNavigate } from './navigation'
+import { createFeedbackService } from './feedback/feedback-service'
+import { sendFeedback } from './feedback/send-feedback'
 import { chooseDelivery, NotificationStateReader } from './fullscreen'
 import { createNativeToaster } from './native-toast'
 import { NotificationService, unlockToast } from './notifications'
@@ -89,11 +93,13 @@ import {
 } from './store/library-store'
 import {
   readEmulatorProgram,
+  readFeedbackAskAt,
   readLogLevel,
   readNotificationSettings,
   readOnboardingCompleted,
   readUpdateSettings,
   saveEmulatorProgram,
+  saveFeedbackAskAt,
   saveLogLevel,
   saveOnboardingCompleted,
   saveProfileName,
@@ -487,6 +493,20 @@ async function start(): Promise<void> {
 
   const startToggle = startWithWindows(app)
 
+  const feedback = createFeedbackService({
+    readAskAt: () => readFeedbackAskAt(db),
+    saveAskAt: (askAt) => saveFeedbackAskAt(db, askAt),
+    now: () => Date.now(),
+    send: (input) =>
+      sendFeedback(input, {
+        fetch: (url, init) => net.fetch(url, init),
+        appVersion: app.getVersion(),
+        osVersion: release(),
+        warn: (message) => logger.warn(message),
+      }),
+  })
+  feedback.schedule()
+
   let updateNotification: Notification | null = null
   const updateService = new UpdateService({
     updater: app.isPackaged ? packagedUpdater() : null,
@@ -619,6 +639,9 @@ async function start(): Promise<void> {
     installUpdate: () => updateService.install(),
     dismissUpdate: () => updateService.dismiss(),
     setAutoCheck: (on) => updateService.setAutoCheck(on),
+    getFeedbackPromptDue: () => feedback.isDue(),
+    answerFeedbackPrompt: (answer) => feedback.answer(answer),
+    sendFeedback: (input) => feedback.send(input),
     listLibrary: () => listLibraryGames(db),
     getGame: (id) => getGameDetail(db, id),
     mergeGames: ({ intoGameId, gameId }) => {

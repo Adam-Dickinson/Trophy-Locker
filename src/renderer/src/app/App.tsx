@@ -15,6 +15,7 @@ import { Settings } from '@/features/settings/Settings'
 import { useAccounts } from '@/features/accounts/useAccounts'
 import { Onboarding } from '@/features/onboarding/Onboarding'
 import { UpdateBanner } from '@/features/updates/UpdateBanner'
+import { FeedbackPrompt } from '@/features/feedback/FeedbackPrompt'
 
 interface PageContentProps {
   page: PageId
@@ -125,6 +126,7 @@ export function App() {
       />
 
       <UpdateBanner />
+      <FeedbackPrompt />
 
       <main className="mx-auto w-[calc(100%-48px)] max-w-348 pt-7 pb-20">
         <ScrollParentContext value={scrollParent}>

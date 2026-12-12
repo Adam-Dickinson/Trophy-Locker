@@ -1,0 +1,1 @@
+{"success":false,"data":{"access_key":"00000000-0000-0000-0000-000000000000","subject":"Trophy Locker feedback (endpoint check)","from_name":"Trophy Locker","enjoying":"yes","message":"Endpoint check from Electron net.fetch before building the feedback popup.","app_version":"1.4.4"},"message":"Invalid form_id/access_key format. Must be a valid UUID."}

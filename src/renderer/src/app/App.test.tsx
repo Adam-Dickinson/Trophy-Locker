@@ -153,6 +153,23 @@ describe('App: onboarding', () => {
     ).toBeInTheDocument()
   })
 
+  it('checks for the feedback prompt in the normal app, not during onboarding', async () => {
+    window.api = fakeApi({
+      getOnboardingCompleted: vi.fn().mockResolvedValue(false),
+      listAccounts: vi.fn().mockResolvedValue([]),
+    })
+    const { unmount } = render(<App />)
+    await screen.findByRole('heading', { name: 'Welcome to Trophy Locker' })
+    expect(window.api.getFeedbackPromptDue).not.toHaveBeenCalled()
+    unmount()
+
+    window.api = fakeApi()
+    render(<App />)
+    await screen.findByRole('heading', { name: 'Dashboard' })
+
+    await vi.waitFor(() => expect(window.api.getFeedbackPromptDue).toHaveBeenCalledOnce())
+  })
+
   it('skips onboarding once an account exists, even if it was never completed', async () => {
     window.api = fakeApi({
       getOnboardingCompleted: vi.fn().mockResolvedValue(false),

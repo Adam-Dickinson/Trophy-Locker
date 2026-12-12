@@ -4,12 +4,14 @@ import { DEFAULT_NOTIFICATION_SETTINGS } from '@shared/ipc'
 import { applyMigrations } from './migrate'
 import {
   readEmulatorProgram,
+  readFeedbackAskAt,
   readLogLevel,
   readNotificationSettings,
   readOnboardingCompleted,
   readUpdateSettings,
   readProfileName,
   saveEmulatorProgram,
+  saveFeedbackAskAt,
   saveLogLevel,
   saveOnboardingCompleted,
   saveUpdateSettings,
@@ -431,5 +433,42 @@ describe('emulator program setting', () => {
     db.prepare('INSERT INTO setting (key, value) VALUES (?, ?)').run('emulator.rpcs3.exe', '{nope')
 
     expect(readEmulatorProgram(db, 'rpcs3')).toBeNull()
+  })
+})
+
+describe('feedback prompt schedule', () => {
+  let db: DatabaseSync
+
+  beforeEach(() => {
+    db = new DatabaseSync(':memory:')
+    applyMigrations(db)
+  })
+
+  it('is unset until a time is saved', () => {
+    expect(readFeedbackAskAt(db)).toBeUndefined()
+  })
+
+  it('saves a time and reads it back', () => {
+    saveFeedbackAskAt(db, 1_700_000_000_000)
+
+    expect(readFeedbackAskAt(db)).toBe(1_700_000_000_000)
+  })
+
+  it('keeps "never ask again" as null rather than unset', () => {
+    saveFeedbackAskAt(db, 1_700_000_000_000)
+    saveFeedbackAskAt(db, null)
+
+    expect(readFeedbackAskAt(db)).toBeNull()
+  })
+
+  it.each([
+    ['text', '"soon"'],
+    ['a negative number', '-5'],
+    ['a fraction', '1.5'],
+    ['invalid JSON', '{nope'],
+  ])('treats %s as unset', (_label, value) => {
+    db.prepare('INSERT INTO setting (key, value) VALUES (?, ?)').run('feedback.askAt', value)
+
+    expect(readFeedbackAskAt(db)).toBeUndefined()
   })
 })

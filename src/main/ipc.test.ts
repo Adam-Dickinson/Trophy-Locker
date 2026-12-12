@@ -16,6 +16,7 @@ import {
 import { type ActivityPage, MAX_ACTIVITY_LIMIT } from '@shared/library'
 import type { LogEntry, LogLevel } from '@shared/logs'
 import type { UpdateState } from '@shared/updates'
+import { MAX_FEEDBACK_EMAIL, MAX_FEEDBACK_MESSAGE } from '@shared/feedback'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 const handlers = new Map<string, Handler>()
@@ -135,6 +136,9 @@ const fakes = {
   installUpdate: vi.fn(),
   dismissUpdate: vi.fn(() => UPDATE_STATE),
   setAutoCheck: vi.fn((on: boolean): UpdateState => ({ ...UPDATE_STATE, autoCheck: on })),
+  getFeedbackPromptDue: vi.fn(() => true),
+  answerFeedbackPrompt: vi.fn(),
+  sendFeedback: vi.fn(() => Promise.resolve({ ok: true as const })),
   listLibrary: vi.fn(() => []),
   getGame: vi.fn(() => null),
   mergeGames: vi.fn(),
@@ -231,6 +235,9 @@ describe('registerIpcHandlers', () => {
     IPC.installUpdate,
     IPC.dismissUpdate,
     IPC.setAutoCheck,
+    IPC.getFeedbackPromptDue,
+    IPC.answerFeedbackPrompt,
+    IPC.sendFeedback,
     IPC.listLibrary,
     IPC.getGame,
     IPC.mergeGames,
@@ -1093,5 +1100,81 @@ describe('launch handlers', () => {
       })
     }
     expect(fakes.chooseEmulatorProgram).not.toHaveBeenCalled()
+  })
+})
+
+describe('feedback handlers', () => {
+  it('says whether the feedback prompt is due', () => {
+    expect(call(IPC.getFeedbackPromptDue, TRUSTED)).toBe(true)
+  })
+
+  it.each(['later', 'never'])('passes the answer %s on', (answer) => {
+    call(IPC.answerFeedbackPrompt, TRUSTED, answer)
+
+    expect(fakes.answerFeedbackPrompt).toHaveBeenCalledExactlyOnceWith(answer)
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['an unknown answer', 'tomorrow'],
+    ['a number', 30],
+  ])('ignores a prompt answer with %s', (_label, payload) => {
+    call(IPC.answerFeedbackPrompt, TRUSTED, payload)
+
+    expect(fakes.answerFeedbackPrompt).not.toHaveBeenCalled()
+  })
+
+  it('sends valid feedback on, trimmed', async () => {
+    await expect(
+      call(IPC.sendFeedback, TRUSTED, {
+        mood: 'enjoying',
+        message: '  Love the toasts  ',
+        replyTo: ' player@example.com ',
+      }),
+    ).resolves.toEqual({ ok: true })
+
+    expect(fakes.sendFeedback).toHaveBeenCalledExactlyOnceWith({
+      mood: 'enjoying',
+      message: 'Love the toasts',
+      replyTo: 'player@example.com',
+    })
+  })
+
+  it.each([null, '', '   '])('treats a reply address of %j as none', async (replyTo) => {
+    await call(IPC.sendFeedback, TRUSTED, { mood: 'not_enjoying', message: 'Slow', replyTo })
+
+    expect(fakes.sendFeedback).toHaveBeenCalledExactlyOnceWith({
+      mood: 'not_enjoying',
+      message: 'Slow',
+      replyTo: null,
+    })
+  })
+
+  it.each([
+    ['nothing', undefined],
+    ['an unknown mood', { mood: 'meh', message: 'x', replyTo: null }],
+    ['an empty message', { mood: 'enjoying', message: '   ', replyTo: null }],
+    [
+      'a message that is too long',
+      { mood: 'enjoying', message: 'x'.repeat(MAX_FEEDBACK_MESSAGE + 1), replyTo: null },
+    ],
+    ['a reply address that is not an email', { mood: 'enjoying', message: 'x', replyTo: 'me' }],
+    [
+      'a reply address that is too long',
+      {
+        mood: 'enjoying',
+        message: 'x',
+        replyTo: `${'a'.repeat(MAX_FEEDBACK_EMAIL)}@example.com`,
+      },
+    ],
+    ['no reply field', { mood: 'enjoying', message: 'x' }],
+    ['an extra field', { mood: 'enjoying', message: 'x', replyTo: null, accessKey: 'k' }],
+  ])('refuses feedback with %s', async (_label, payload) => {
+    await expect(call(IPC.sendFeedback, TRUSTED, payload)).resolves.toEqual({
+      ok: false,
+      reason: 'invalid_input',
+    })
+
+    expect(fakes.sendFeedback).not.toHaveBeenCalled()
   })
 })

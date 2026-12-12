@@ -2,6 +2,15 @@ import { ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { z } from 'zod'
 import type { DashboardStats } from '@shared/dashboard'
 import {
+  FEEDBACK_ANSWERS,
+  FEEDBACK_MOODS,
+  MAX_FEEDBACK_EMAIL,
+  MAX_FEEDBACK_MESSAGE,
+  type FeedbackAnswer,
+  type FeedbackInput,
+  type FeedbackResult,
+} from '@shared/feedback'
+import {
   IPC,
   STREAM_PORT_MAX,
   STREAM_PORT_MIN,
@@ -100,6 +109,9 @@ export interface IpcHandlers {
   installUpdate(): void
   dismissUpdate(): UpdateState
   setAutoCheck(on: boolean): UpdateState
+  getFeedbackPromptDue(): boolean
+  answerFeedbackPrompt(answer: FeedbackAnswer): void
+  sendFeedback(input: FeedbackInput): Promise<FeedbackResult>
   listLibrary(): LibraryGame[]
   getGame(id: number): GameDetail | null
   mergeGames(input: MergeGamesInput): void
@@ -127,6 +139,22 @@ export interface IpcHandlers {
 const logLevelSchema = z.enum(LOG_LEVELS)
 
 const flagSchema = z.boolean()
+
+const feedbackAnswerSchema = z.enum(FEEDBACK_ANSWERS)
+
+const feedbackInputSchema = z
+  .object({
+    mood: z.enum(FEEDBACK_MOODS),
+    message: z.string().trim().min(1).max(MAX_FEEDBACK_MESSAGE),
+    replyTo: z
+      .string()
+      .trim()
+      .max(MAX_FEEDBACK_EMAIL)
+      .nullable()
+      .transform((value) => (value === '' ? null : value))
+      .pipe(z.email().nullable()),
+  })
+  .strict()
 
 const steamConnectInputSchema = z.object({
   steamId: z.string().trim().min(1).max(100),
@@ -527,6 +555,25 @@ export function registerIpcHandlers(handlers: IpcHandlers): void {
   ipcMain.handle(IPC.dismissUpdate, (event) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted sender')
     return handlers.dismissUpdate()
+  })
+
+  ipcMain.handle(IPC.getFeedbackPromptDue, (event) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    return handlers.getFeedbackPromptDue()
+  })
+
+  ipcMain.handle(IPC.answerFeedbackPrompt, (event, answer: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    const parsed = feedbackAnswerSchema.safeParse(answer)
+    if (parsed.success) handlers.answerFeedbackPrompt(parsed.data)
+  })
+
+  ipcMain.handle(IPC.sendFeedback, (event, input: unknown): Promise<FeedbackResult> => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    const parsed = feedbackInputSchema.safeParse(input)
+    return parsed.success
+      ? handlers.sendFeedback(parsed.data)
+      : Promise.resolve({ ok: false, reason: 'invalid_input' })
   })
 
   ipcMain.handle(IPC.setAutoCheck, (event, on: unknown) => {

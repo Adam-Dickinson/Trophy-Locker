@@ -134,6 +134,10 @@ Not in v1 ([ADR-0006](adr/0006-v1-provider-scope.md); shadPS4 and RPCS3 moved in
 - [x] Replay the pop-up of an earned achievement or Platinum from Game detail, on the desktop and the stream overlay (F-28)
 - [ ] Maybe: a stream-only look (theme) and a size option
 
+## In-app feedback ([ADR-0021](adr/0021-in-app-feedback.md))
+
+- [x] "Enjoying Trophy Locker?" popup a week after the first run (Maybe later asks again in 30 days; Don't ask again or a sent message stops it), plus **Send feedback** in Settings. Messages go to the owner's email through Web3Forms with the app and Windows versions; sending checked from Electron on 12 December 2026
+
 ## Risks
 
 | Risk | Impact | Mitigation |

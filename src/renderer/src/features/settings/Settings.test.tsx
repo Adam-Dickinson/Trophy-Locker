@@ -81,6 +81,12 @@ describe('Settings', () => {
     expect(await screen.findByRole('region', { name: 'Updates' })).toBeInTheDocument()
   })
 
+  it('shows the Feedback card', async () => {
+    renderSettings()
+
+    expect(await screen.findByRole('region', { name: 'Feedback' })).toBeInTheDocument()
+  })
+
   it('leaves the version out until it is known', () => {
     window.api = fakeApi({ getAppInfo: vi.fn().mockReturnValue(new Promise(() => {})) })
     renderSettings()

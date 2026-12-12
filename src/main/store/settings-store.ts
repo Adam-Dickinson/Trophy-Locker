@@ -23,6 +23,7 @@ const LOG_LEVEL = 'logging.level'
 const UPDATES_AUTO_CHECK = 'updates.autoCheck'
 const UPDATES_DISMISSED = 'updates.dismissedVersion'
 const UPDATES_NOTIFIED = 'updates.notifiedVersion'
+const FEEDBACK_ASK_AT = 'feedback.askAt'
 
 const notificationSettingsSchema = z.object({
   corner: z.enum(TOAST_CORNERS),
@@ -218,4 +219,20 @@ export function saveUpdateSettings(db: DatabaseSync, patch: Partial<UpdateSettin
   if (patch.dismissedVersion !== undefined)
     writeSetting(db, UPDATES_DISMISSED, patch.dismissedVersion)
   if (patch.notifiedVersion !== undefined) writeSetting(db, UPDATES_NOTIFIED, patch.notifiedVersion)
+}
+
+export function readFeedbackAskAt(db: DatabaseSync): number | null | undefined {
+  return readParsed(
+    db,
+    FEEDBACK_ASK_AT,
+    z.number().int().nonnegative().nullable().optional(),
+    undefined,
+  )
+}
+
+export function saveFeedbackAskAt(db: DatabaseSync, askAt: number | null): void {
+  db.prepare(
+    `INSERT INTO setting (key, value) VALUES (?, ?)
+     ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+  ).run(FEEDBACK_ASK_AT, JSON.stringify(askAt))
 }
