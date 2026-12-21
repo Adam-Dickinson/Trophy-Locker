@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PlayStation-style trophy pop-ups on PC - Trophy Locker</title>
+    <meta
+      name="description"
+      content="How to get PlayStation-style trophy pop-ups on PC for Steam, Xbox, Epic, Ubisoft and EA games, with rarity, sounds and a platinum at 100%."
+    />
+    <link rel="canonical" href="https://adam-dickinson.github.io/Trophy-Locker/trophy-popups-pc.html" />
+    <meta name="theme-color" content="#080a10" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Trophy Locker" />
+    <meta property="og:url" content="https://adam-dickinson.github.io/Trophy-Locker/trophy-popups-pc.html" />
+    <meta property="og:title" content="PlayStation-style trophy pop-ups on PC - Trophy Locker" />
+    <meta
+      property="og:description"
+      content="How to get PlayStation-style trophy pop-ups on PC for Steam, Xbox, Epic, Ubisoft and EA games, with rarity, sounds and a platinum at 100%."
+    />
+    <meta property="og:image" content="https://adam-dickinson.github.io/Trophy-Locker/icon.png" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="32" height="32" />Trophy Locker</a>
+      <a class="btn btn-small" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest">Download</a>
+    </header>
+
+    <main id="main">
+      <h1>PlayStation-style trophy <span class="nowrap">pop-ups</span> on PC</h1>
+      <p class="lede">
+        On a PlayStation, every trophy pops up the same way. On PC, each launcher has its own style. Trophy Locker shows
+        one animated pop-up for all of them, with the rarity, a chime and a platinum when you finish a game.
+      </p>
+
+      <div class="toast" role="img" aria-label="Example pop-up: Achievement unlocked, No Light Left Behind">
+        <img src="icon.svg" alt="" width="52" height="52" />
+        <div>
+          <p class="toast-heading">Achievement unlocked</p>
+          <p class="toast-title">No Light Left Behind</p>
+          <p>Finish the campaign on Nightmare</p>
+          <p>Steam, Starfall Drift</p>
+        </div>
+        <span class="percent">1.4%</span>
+      </div>
+
+      <h2>What the pop-up shows</h2>
+      <p>
+        You see the achievement's name, its description, the game and the platform. When the platform shares how many
+        players have the achievement, the pop-up shows that percentage and takes its colour from it:
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr><th scope="col">Tier</th><th scope="col">Players who have it</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Common</td><td>More than 30%</td></tr>
+            <tr><td>Uncommon</td><td>10% to 30%</td></tr>
+            <tr><td>Rare</td><td>2% to just under 10%</td></tr>
+            <tr><td>Ultra Rare</td><td>Under 2%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>Each tier has its own chime, and a platinum gets a bigger one.</p>
+
+      <h2>A platinum for PC games</h2>
+      <p>
+        Steam, Xbox, Epic, Ubisoft and EA don't have platinum trophies. In Trophy Locker, a game earns one when you
+        unlock everything in it. If a game already has its own "unlock all achievements" achievement, that one counts as
+        the platinum, so you don't get two.
+      </p>
+
+      <h2>How quickly it appears</h2>
+      <ul>
+        <li><strong>Steam:</strong> within seconds, because Trophy Locker watches Steam's own files on your PC.</li>
+        <li>
+          <strong>Xbox, Epic, Ubisoft and EA:</strong> on the next check. Games you have played recently are checked about
+          every five minutes, and older ones every six hours.
+        </li>
+        <li>
+          <strong>PlayStation:</strong> on the next check after your console has synced the trophy to your account.
+        </li>
+        <li><strong>Emulators:</strong> shortly after the trophy file changes. See <a href="emulator-trophy-tracker.html">RPCS3 and shadPS4 trophies</a>.</li>
+      </ul>
+      <p>
+        Connecting an account doesn't set off a pop-up for everything you have ever earned. Your history loads quietly,
+        and only new unlocks pop up.
+      </p>
+
+      <h2>Set it up</h2>
+      <ol>
+        <li><a href="./#install">Install Trophy Locker</a> and connect the platforms you play on.</li>
+        <li>Open <strong>Settings</strong> and find the notification options.</li>
+        <li>Choose the screen corner, the monitor, the size, and how long each pop-up stays (1 to 15 seconds).</li>
+        <li>Set a <strong>Minimum rarity</strong> if you only want the harder ones, or turn single platforms off.</li>
+        <li>Press <strong>Send test toast</strong> to see the result.</li>
+      </ol>
+
+      <h2>Will it work over my game?</h2>
+      <p>
+        The pop-up is a separate window that sits on top, so it shows over windowed and borderless games, and over many
+        games that run in full-screen. A game that takes over the whole display can still hide it. If that happens, switch
+        the game to borderless windowed. The unlock is saved either way, and you can find it under Activity.
+      </p>
+
+      <h2>Is it safe with anti-cheat?</h2>
+      <p>
+        Trophy Locker never injects into a game or reads its memory. It reads your achievements from each platform's
+        services or from files on your PC, and draws its own window. It also doesn't unlock achievements for you.
+      </p>
+
+      <section class="cta">
+        <h2>Try it</h2>
+        <p>
+          Trophy Locker is free and open source, for Windows 10 and 11. The installer isn't code-signed yet, so Windows
+          may warn you the first time. <a href="./#install">See how to install it</a>.
+        </p>
+        <a class="btn" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest">Download for Windows</a>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More pages">
+        <a href="./">Home</a>
+        <a href="obs-achievement-overlay.html">Achievement overlay for OBS</a>
+        <a href="emulator-trophy-tracker.html">RPCS3 and shadPS4 trophies</a>
+        <a href="https://github.com/Adam-Dickinson/Trophy-Locker">Source code</a>
+      </nav>
+      <p>
+        Trophy Locker is not affiliated with or endorsed by Sony, Microsoft, Valve, Epic, Ubisoft, EA, OBS or any
+        emulator project.
+      </p>
+    </footer>
+  </body>
+</html>
