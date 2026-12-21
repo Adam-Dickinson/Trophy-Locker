@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Track RPCS3 and shadPS4 trophies on PC - Trophy Locker</title>
+    <meta
+      name="description"
+      content="Track trophies from the shadPS4 and RPCS3 emulators next to your PlayStation, Steam and Xbox achievements. How to connect them, and current limits."
+    />
+    <link rel="canonical" href="https://adam-dickinson.github.io/Trophy-Locker/emulator-trophy-tracker.html" />
+    <meta name="theme-color" content="#080a10" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Trophy Locker" />
+    <meta property="og:url" content="https://adam-dickinson.github.io/Trophy-Locker/emulator-trophy-tracker.html" />
+    <meta property="og:title" content="Track RPCS3 and shadPS4 trophies on PC - Trophy Locker" />
+    <meta
+      property="og:description"
+      content="Track trophies from the shadPS4 and RPCS3 emulators next to your PlayStation, Steam and Xbox achievements. How to connect them, and current limits."
+    />
+    <meta property="og:image" content="https://adam-dickinson.github.io/Trophy-Locker/icon.png" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="32" height="32" />Trophy Locker</a>
+      <a class="btn btn-small" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest">Download</a>
+    </header>
+
+    <main id="main">
+      <h1>Track RPCS3 and shadPS4 trophies on PC</h1>
+      <p class="lede">
+        PS3 and PS4 emulators save trophies to files on your PC, where they stay separate from the rest of your
+        collection. Trophy Locker reads those files and puts the trophies in the same library as Steam, Xbox and
+        PlayStation.
+      </p>
+
+      <h2>What works today</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr><th scope="col">Feature</th><th scope="col">shadPS4 (PS4)</th><th scope="col">RPCS3 (PS3)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Trophy lists, with bronze to platinum</td><td>Yes</td><td>Yes</td></tr>
+            <tr><td>Earned trophies and pop-ups</td><td>Yes</td><td>Built, not yet confirmed</td></tr>
+            <tr><td>Cover art from the game</td><td>Not yet</td><td>Yes</td></tr>
+            <tr><td>Start the game from the app</td><td>Not yet</td><td>Yes</td></tr>
+            <tr><td>Percentage of players who have it</td><td>No</td><td>No</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        "Not yet confirmed" means that reading earned RPCS3 trophies hasn't been checked against a real earned trophy. If
+        you use RPCS3 and something looks wrong,
+        <a href="https://github.com/Adam-Dickinson/Trophy-Locker/issues">please report it</a>.
+      </p>
+
+      <h2>Connect shadPS4</h2>
+      <ol>
+        <li>Open <strong>Accounts</strong> in Trophy Locker and find the shadPS4 card.</li>
+        <li>
+          An installed shadPS4 is found by itself in <code>%APPDATA%\shadPS4</code>. For a portable copy, press
+          <strong>Choose folder</strong> and pick the folder shadPS4 is in.
+        </li>
+        <li>Pick your shadPS4 user. The card shows how many trophies each one has.</li>
+        <li>Press <strong>Connect</strong>.</li>
+      </ol>
+
+      <h2>Connect RPCS3</h2>
+      <ol>
+        <li>Open <strong>Accounts</strong> and find the RPCS3 card.</li>
+        <li>
+          Press <strong>Choose folder</strong> and pick your RPCS3 folder, the one that contains <code>dev_hdd0</code>.
+        </li>
+        <li>Pick your RPCS3 user and press <strong>Connect</strong>.</li>
+      </ol>
+      <p>A game has to be started once in the emulator before its trophy list exists.</p>
+
+      <h2>Make sure emulator pop-ups show</h2>
+      <p>
+        Emulators don't know how many players have a trophy, so Trophy Locker treats their trophies as Common. If
+        <strong>Minimum rarity</strong> in Settings is higher than Common, you will only see emulator platinums. Set it to
+        <strong>Common+</strong> to see every trophy.
+      </p>
+
+      <h2>Do emulator trophies go to PlayStation Network?</h2>
+      <p>
+        No. Trophy Locker only reads the files on your PC. It doesn't send trophies to Sony or change your PlayStation
+        profile. If you also own the game on another platform, the app can link the copies so they appear as one game.
+      </p>
+
+      <h2>Which other emulators are planned?</h2>
+      <p>
+        RetroAchievements and Xenia (Xbox 360) are planned, but they don't work yet. Trophy Locker doesn't include any
+        emulator or games.
+      </p>
+
+      <section class="cta">
+        <h2>Try it</h2>
+        <p>
+          Trophy Locker is free and open source, for Windows 10 and 11. The installer isn't code-signed yet, so Windows
+          may warn you the first time. <a href="./#install">See how to install it</a>.
+        </p>
+        <a class="btn" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest">Download for Windows</a>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More pages">
+        <a href="./">Home</a>
+        <a href="trophy-popups-pc.html">Trophy pop-ups on PC</a>
+        <a href="obs-achievement-overlay.html">Achievement overlay for OBS</a>
+        <a href="https://github.com/Adam-Dickinson/Trophy-Locker">Source code</a>
+      </nav>
+      <p>
+        Trophy Locker is not affiliated with or endorsed by Sony, Microsoft, Valve, Epic, Ubisoft, EA, OBS or any
+        emulator project.
+      </p>
+    </footer>
+  </body>
+</html>
