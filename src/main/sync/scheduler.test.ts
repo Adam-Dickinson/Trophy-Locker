@@ -16,10 +16,18 @@ import { applyMigrations } from '../store/migrate'
 import {
   getPlatformGameByExternalId,
   getSyncState,
+  listAccountSummaries,
   listPlatformGameExternalIds,
   upsertSyncState,
 } from '../store/sync-store'
-import { IDLE_INTERVAL_MS, LIBRARY_SCOPE, READY, Scheduler, SYNC_INTERVAL_MS } from './scheduler'
+import {
+  IDLE_INTERVAL_MS,
+  LIBRARY_SCOPE,
+  PRIVATE_RETRY_MS,
+  READY,
+  Scheduler,
+  SYNC_INTERVAL_MS,
+} from './scheduler'
 
 const START = new Date('2026-03-01T12:00:00.000Z')
 const SECONDS = 1000
@@ -298,6 +306,49 @@ describe('Scheduler.syncDueGames', () => {
       lastOkAt,
       lastError: 'unexpected response',
     })
+  })
+
+  it('waits an hour before trying a private profile again, but a manual sync tries at once', async () => {
+    const db = seedDb()
+    const fetchGame = vi.fn<AchievementProvider['fetchGame']>(() =>
+      Promise.reject(new ProviderError('private_profile', 'Steam: Profile is not public')),
+    )
+    const { scheduler } = harness(db, { steam: fakeProvider(fetchGame) })
+
+    expect(await scheduler.syncDueGames(1)).toEqual(after(START, PRIVATE_RETRY_MS))
+    expect(listAccountSummaries(db)[0]?.syncProblem).toEqual({
+      reason: 'private_profile',
+      failedGames: 1,
+    })
+
+    await scheduler.syncDueGames(1)
+    expect(fetchGame).toHaveBeenCalledOnce()
+    await scheduler.syncDueGames(1, true)
+    expect(fetchGame).toHaveBeenCalledTimes(2)
+  })
+
+  it('logs a failure once, and again only after a success or a different error', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const db = seedDb()
+    let reply: () => Promise<RemoteGameAchievements> = () =>
+      Promise.reject(new ProviderError('parse', 'broken'))
+    const { scheduler } = harness(db, { steam: fakeProvider(() => reply()) })
+
+    await scheduler.syncDueGames(1, true)
+    await scheduler.syncDueGames(1, true)
+    expect(warn.mock.calls).toEqual([['Could not sync game:g1 (steam): broken']])
+
+    const broken = reply
+    reply = () => Promise.reject(new ProviderError('other', 'refused'))
+    await scheduler.syncDueGames(1, true)
+    expect(warn).toHaveBeenLastCalledWith('Could not sync game:g1 (steam): refused')
+
+    reply = () => Promise.resolve(gameData([]))
+    await scheduler.syncDueGames(1, true)
+    reply = broken
+    await scheduler.syncDueGames(1, true)
+    expect(warn).toHaveBeenCalledTimes(3)
+    warn.mockRestore()
   })
 
   it("keeps going with an account's other games when one of them fails", async () => {

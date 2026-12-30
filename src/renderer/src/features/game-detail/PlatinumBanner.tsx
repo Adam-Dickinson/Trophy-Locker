@@ -2,7 +2,7 @@ import { Crown, Lock } from 'lucide-react'
 import { PlatinumChip } from '@/components/PlatinumChip'
 import { formatUnlockDate, plural } from '@/lib/format'
 import type { ReplayTarget } from '@shared/ipc'
-import type { GameEntry } from '@shared/library'
+import { type GameAchievement, type GameEntry, platinumDescription } from '@shared/library'
 import { ReplayButton } from './ReplayButton'
 
 interface PlatinumBannerProps {
@@ -60,7 +60,9 @@ function platinumState(entry: GameEntry): PlatinumState | null {
   if (achievements.length === 0) return null
 
   const own = achievements.find((a) => a.platinum)
-  const left = achievements.filter((a) => !a.unlocked && !a.platinum).length
+  const requiredSet = own ? setOf(own) : null
+  const required = entry.base ? achievements.filter((a) => setOf(a) === requiredSet) : achievements
+  const left = required.filter((a) => !a.unlocked && !a.platinum).length
   const toGo = `${plural(left, 'achievement')} to go`
 
   if (own) {
@@ -82,17 +84,21 @@ function platinumState(entry: GameEntry): PlatinumState | null {
   if (entry.appPlatinum) {
     return {
       earned: true,
-      title: `Every achievement in ${entry.title}`,
+      title: platinumDescription(entry.title, Boolean(entry.base)),
       detail: earnedText(entry.appPlatinum.earnedAt),
       replay: { kind: 'platinum', platformGameId: entry.platformGameId },
     }
   }
   return {
     earned: false,
-    title: `Unlock all ${plural(achievements.length, 'achievement')} to earn this game's Platinum`,
+    title: `Unlock all ${plural(required.length, entry.base ? 'base game achievement' : 'achievement')} to earn this game's Platinum`,
     detail: toGo,
     replay: null,
   }
+}
+
+function setOf(achievement: GameAchievement): number | null {
+  return achievement.setId ?? null
 }
 
 function earnedText(date: Date | null): string {

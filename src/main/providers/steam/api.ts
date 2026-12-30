@@ -1,6 +1,6 @@
 import { ProviderError } from '@shared/errors'
 import type { Secret } from '@shared/secret'
-import { retryAfterMs } from '../http'
+import { retryAfterMs, withTimeout } from '../http'
 
 const STEAM_API = 'https://api.steampowered.com'
 
@@ -21,7 +21,7 @@ export async function steamGet(
   let response: Response
   let body: string
   try {
-    response = await fetch(url, { signal })
+    response = await fetch(url, { signal: withTimeout(signal) })
     body = await response.text()
   } catch (error) {
     if (signal?.aborted) throw error

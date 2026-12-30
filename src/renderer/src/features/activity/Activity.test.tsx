@@ -191,6 +191,24 @@ describe('Activity', () => {
     expect(onOpenGame).toHaveBeenCalledWith(8, 80)
   })
 
+  it('says when a Platinum is for the base game', async () => {
+    const platinum: RecentPlatinum = {
+      kind: 'platinum',
+      gameId: 8,
+      platformGameId: 80,
+      gameTitle: 'Moon Sweepers',
+      baseGameOnly: true,
+      platform: 'steam',
+      unlockedAt: daysAgo(0, 0, 40),
+    }
+    listActivity.mockResolvedValue({ unlocks: [platinum], hasMore: false })
+    render(<Activity onOpenGame={onOpenGame} onOpenAccounts={onOpenAccounts} />)
+
+    expect(
+      await screen.findByText('Every base game achievement in Moon Sweepers'),
+    ).toBeInTheDocument()
+  })
+
   it('says when nothing has been unlocked yet, with a way into Accounts', async () => {
     listActivity.mockResolvedValue({ unlocks: [], hasMore: false })
     render(<Activity onOpenGame={onOpenGame} onOpenAccounts={onOpenAccounts} />)

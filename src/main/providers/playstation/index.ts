@@ -2,6 +2,7 @@ import { ProviderError } from '@shared/errors'
 import type {
   AccountCredentials,
   AccountInfo,
+  RemoteAchievementSet,
   RemoteGame,
   RemoteGameAchievements,
   RemoteGameRef,
@@ -12,16 +13,20 @@ import {
   fetchEarnedTrophies,
   fetchProfile,
   fetchTitleTrophies,
+  fetchTrophyGroups,
   fetchTrophySummary,
   fetchTrophyTitles,
 } from './api'
 import { mintTokens, type PsnTokens, renewTokens } from './auth'
 import {
+  hasTrophyGroups,
   parseAccountId,
   parseGameExternalId,
   parseLibrary,
   parseOnlineId,
   parseTrophies,
+  parseTrophyGroups,
+  type TrophySet,
 } from './parse'
 
 const ACCESS_MARGIN_MS = 10 * 60_000
@@ -104,7 +109,8 @@ export class PlayStationProvider implements AchievementProvider {
     return await this.#withSession(credentials, async (token) => {
       const defined = await fetchTitleTrophies(set, token, signal)
       const earned = await fetchEarnedTrophies(set, token, signal)
-      return parseTrophies(defined, earned)
+      const sets = await readSets(set, defined, token, signal)
+      return { ...parseTrophies(defined, earned), ...(sets && { sets }) }
     })
   }
 
@@ -193,6 +199,26 @@ async function identify(token: Secret, signal?: AbortSignal): Promise<Identity> 
   const accountId = parseAccountId(await fetchTrophySummary(token, signal))
   const onlineId = parseOnlineId(await fetchProfile(accountId, token, signal))
   return { accountId, onlineId }
+}
+
+async function readSets(
+  set: TrophySet,
+  defined: readonly unknown[],
+  token: Secret,
+  signal?: AbortSignal,
+): Promise<RemoteAchievementSet[] | null> {
+  if (!hasTrophyGroups(defined)) return []
+  try {
+    return parseTrophyGroups(defined, await fetchTrophyGroups(set, token, signal))
+  } catch (error) {
+    if (signal?.aborted) throw error
+    if (error instanceof ProviderError && ['auth_expired', 'rate_limited'].includes(error.kind)) {
+      throw error
+    }
+    const reason = error instanceof Error ? error.message : String(error)
+    console.warn(`PlayStation: kept the trophy groups of ${set.id} as they were (${reason})`)
+    return null
+  }
 }
 
 function needsRenewing(cause?: unknown): ProviderError {

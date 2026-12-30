@@ -49,9 +49,17 @@ export interface RemoteUnlock {
   readonly progress: { readonly current: number; readonly max: number } | null
 }
 
+export interface RemoteAchievementSet {
+  readonly externalId: string
+  readonly name: string
+  readonly dlc: boolean
+  readonly achievementExternalIds: readonly string[]
+}
+
 export interface RemoteGameAchievements {
   readonly achievements: readonly RemoteAchievement[]
   readonly unlocks: readonly RemoteUnlock[]
+  readonly sets?: readonly RemoteAchievementSet[]
 }
 
 export interface UnlockEvent {

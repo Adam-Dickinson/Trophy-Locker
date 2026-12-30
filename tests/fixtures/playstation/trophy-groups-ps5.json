@@ -1,0 +1,38 @@
+{
+  "npServiceName": "trophy2",
+  "npCommunicationId": "NPWR37356_00",
+  "trophySetVersion": "01.00",
+  "trophyTitleName": "Stellar Blade",
+  "trophyTitleIconUrl": "https://psnobj.prod.dl.playstation.net/psnobj/NPWR37356_00/d1f990db-1929-4092-84dc-4b1c64af872d.png",
+  "trophyTitlePlatform": "PS5,PSPC",
+  "definedTrophies": {
+    "bronze": 29,
+    "silver": 12,
+    "gold": 3,
+    "platinum": 1
+  },
+  "trophyGroups": [
+    {
+      "trophyGroupId": "default",
+      "trophyGroupName": "Stellar Blade",
+      "trophyGroupIconUrl": "https://psnobj.prod.dl.playstation.net/psnobj/NPWR37356_00/d1f990db-1929-4092-84dc-4b1c64af872d.png",
+      "definedTrophies": {
+        "bronze": 27,
+        "silver": 12,
+        "gold": 3,
+        "platinum": 1
+      }
+    },
+    {
+      "trophyGroupId": "001",
+      "trophyGroupName": "New Game +",
+      "trophyGroupIconUrl": "https://psnobj.prod.dl.playstation.net/psnobj/NPWR37356_00/cd67f701-3307-4f3e-bee5-03f071b7c855.png",
+      "definedTrophies": {
+        "bronze": 2,
+        "silver": 0,
+        "gold": 0,
+        "platinum": 0
+      }
+    }
+  ]
+}

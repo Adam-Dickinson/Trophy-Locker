@@ -1,6 +1,6 @@
 import { Crown } from 'lucide-react'
 import type { LibraryGame } from '@shared/library'
-import type { GameProgress } from './game-progress'
+import { type GameProgress, UNREAD_COPY } from './game-progress'
 import { PlatformBadge } from './PlatformBadge'
 import { PlaytimeLabel } from './PlaytimeLabel'
 
@@ -20,7 +20,7 @@ export function PercentPill({ progress }: { progress: GameProgress }) {
       }`}
     >
       {progress.completed && <Crown aria-hidden="true" className="size-3.5" />}
-      {progress.synced ? `${progress.percent}%` : 'Syncing…'}
+      {progress.unread === null ? `${progress.percent}%` : UNREAD_COPY[progress.unread].label}
     </span>
   )
 }
@@ -38,15 +38,15 @@ export function GameCardFooter({ game, progress }: { game: LibraryGame; progress
       </span>
       <span className="flex justify-between gap-2 text-xs text-fg-muted">
         <span>
-          {progress.synced ? (
+          {progress.unread === null ? (
             <>
               <b className="font-semibold text-fg">{game.unlocked}</b> / {game.total} achievements
             </>
           ) : (
-            'Achievements not read yet'
+            UNREAD_COPY[progress.unread].detail
           )}
         </span>
-        {progress.synced && (
+        {progress.unread === null && (
           <span className={progress.completed ? 'font-semibold text-rarity-ultra' : undefined}>
             {progress.completed ? 'Completed' : `${progress.left} left`}
           </span>

@@ -8,6 +8,7 @@ import {
   addPlatformGames,
   getPlatformGameByExternalId,
   insertNewUnlocks,
+  replaceAchievementSets,
   upsertAccount,
   upsertAchievements,
 } from './sync-store'
@@ -209,5 +210,22 @@ describe('buildDataExport', () => {
     expect(other?.entries).toHaveLength(1)
     expect(other?.entries[0]?.achievements.map((item) => item.name)).toEqual(['Doom One'])
     expect(games.find((exported) => exported.title === 'Empty')?.entries).toEqual([])
+  })
+})
+
+describe('achievement sets in the export', () => {
+  it('names the set of each achievement, and null for the base game', () => {
+    const { platformGameId } = seed()
+    replaceAchievementSets(db, platformGameId, [
+      {
+        externalId: '1',
+        name: 'Still Alive',
+        dlc: true,
+        achievementExternalIds: [`${GAME_EXTERNAL_ID}-1`],
+      },
+    ])
+
+    const achievements = buildDataExport(db, META).games[0]?.entries[0]?.achievements
+    expect(achievements?.map((a) => a.set)).toEqual([null, { name: 'Still Alive', dlc: true }])
   })
 })

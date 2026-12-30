@@ -6,25 +6,30 @@ import type {
   PlatformProgress,
   RarestUnlock,
 } from '@shared/dashboard'
-import type {
-  ActivityItem,
-  ActivityPage,
-  AppPlatinum,
-  GameAchievement,
-  GameDetail,
-  GameEntry,
-  LibraryGame,
-  RecentPlatinum,
-  RecentUnlock,
-  UnlockedAchievement,
+import {
+  type ActivityItem,
+  type ActivityPage,
+  type AchievementCount,
+  type AchievementSet,
+  type AppPlatinum,
+  type GameAchievement,
+  type GameDetail,
+  type GameEntry,
+  isCompleted,
+  type LibraryGame,
+  type RecentPlatinum,
+  type RecentUnlock,
+  type UnlockedAchievement,
+  type UnreadReason,
 } from '@shared/library'
 import type { KnownGame } from '@shared/launch'
+import type { AccountStatus } from '@shared/models'
 import { PLATFORMS, type Platform } from '@shared/platform'
 import { type Rarity, rarityFromPercent } from '@shared/rarity'
 import { listArtworkUrls } from './artwork-store'
 import { dayStats } from './day-stats'
 import { matchKey } from './match-key'
-import { isPlatinumAchievement } from './platinum'
+import { HAS_SETS, isPlatinumAchievement } from './platinum'
 import { dayKey, seededPick } from './seeded-pick'
 
 const NEARLY_THERE_COUNT = 4
@@ -45,7 +50,14 @@ interface EntryRecord {
   playtime_seconds: number | null
   total: number
   unlocked: number
+  dlc_total: number
+  dlc_unlocked: number
+  base_total: number
+  base_unlocked: number
   last_unlock: string | null
+  account_status: AccountStatus
+  last_ok_at: string | null
+  last_error: string | null
 }
 
 interface CoveredCopy {
@@ -101,9 +113,20 @@ const UNLOCKS = `
 const ENTRIES = `
   SELECT pg.id, pg.game_id, pg.title, pg.platform, pg.cover_url, pg.store_url,
          pg.portrait_url, pg.hero_url, pg.playtime_seconds,
-         COUNT(a.id) AS total, COUNT(u.id) AS unlocked, MAX(u.unlocked_at) AS last_unlock
+         COUNT(a.id) - COUNT(CASE WHEN s.dlc = 1 THEN a.id END) AS total,
+         COUNT(u.id) - COUNT(CASE WHEN s.dlc = 1 THEN u.id END) AS unlocked,
+         COUNT(CASE WHEN s.dlc = 1 THEN a.id END) AS dlc_total,
+         COUNT(CASE WHEN s.dlc = 1 THEN u.id END) AS dlc_unlocked,
+         COUNT(a.id) - COUNT(a.set_id) AS base_total,
+         COUNT(CASE WHEN a.set_id IS NULL THEN u.id END) AS base_unlocked,
+         MAX(u.unlocked_at) AS last_unlock,
+         account.status AS account_status, sync.last_ok_at, sync.last_error
   FROM platform_game pg
+  JOIN account ON account.id = pg.account_id
+  LEFT JOIN sync_state sync ON sync.account_id = pg.account_id
+                           AND sync.scope = 'game:' || pg.external_id
   LEFT JOIN achievement a ON a.platform_game_id = pg.id
+  LEFT JOIN achievement_set s ON s.id = a.set_id
   LEFT JOIN unlock u ON u.achievement_id = a.id`
 
 export function storePageUrl(db: DatabaseSync, platformGameId: number): string | null {
@@ -163,7 +186,7 @@ export function getDashboardStats(db: DatabaseSync, now = new Date()): Dashboard
   const games = ranked.map((game) => toLibraryGame(game, artwork))
   const counted = ranked.map((game) => game.best)
   const nearlyThereCandidates = games
-    .filter((game) => game.unlocked < game.total)
+    .filter((game) => game.total > 0 && !isCompleted(game))
     .sort((a, b) => b.unlocked / b.total - a.unlocked / a.total || a.title.localeCompare(b.title))
     .slice(0, NEARLY_THERE_POOL)
   const nearlyThere = seededPick(
@@ -175,10 +198,10 @@ export function getDashboardStats(db: DatabaseSync, now = new Date()): Dashboard
   const days = dayStats(listUnlockTimes(db), now)
 
   return {
-    unlockedAchievements: sum(counted, (entry) => entry.unlocked),
-    totalAchievements: sum(counted, (entry) => entry.total),
+    unlockedAchievements: sum(counted, allUnlocked),
+    totalAchievements: sum(counted, allAchievements),
     gamesTracked: games.length,
-    completedGames: games.filter((game) => game.total > 0 && game.unlocked === game.total).length,
+    completedGames: games.filter(isCompleted).length,
     unlockedToday: days.today,
     unlockedThisWeek: sum(days.week, (day) => day.count),
     streakDays: days.streak,
@@ -280,6 +303,7 @@ export function listActivity(db: DatabaseSync, limit: number): ActivityPage {
             gameId: platinum.gameId,
             platformGameId: platinum.platformGameId,
             gameTitle: platinum.gameTitle,
+            baseGameOnly: platinum.baseGameOnly,
             platform: platinum.platform,
             unlockedAt: platinum.earnedAt,
           },
@@ -299,13 +323,15 @@ interface AppPlatinumRecord extends AppPlatinum {
   readonly gameId: number
   readonly platformGameId: number
   readonly gameTitle: string
+  readonly baseGameOnly: boolean
   readonly platform: Platform
 }
 
 function listAppPlatinums(db: DatabaseSync): AppPlatinumRecord[] {
   const rows = db
     .prepare(
-      `SELECT p.platform_game_id, p.earned_at, pg.game_id, pg.title, pg.platform
+      `SELECT p.platform_game_id, p.earned_at, pg.game_id, pg.title, pg.platform,
+              ${HAS_SETS} AS has_sets
        FROM platinum p
        JOIN platform_game pg ON pg.id = p.platform_game_id`,
     )
@@ -315,6 +341,7 @@ function listAppPlatinums(db: DatabaseSync): AppPlatinumRecord[] {
     game_id: number
     title: string
     platform: Platform
+    has_sets: number
   }[]
   const withOwn = entriesWithOwnPlatinum(db, 'awarded')
   return rows
@@ -323,6 +350,7 @@ function listAppPlatinums(db: DatabaseSync): AppPlatinumRecord[] {
       gameId: row.game_id,
       platformGameId: row.platform_game_id,
       gameTitle: row.title,
+      baseGameOnly: row.has_sets === 1,
       platform: row.platform,
       earnedAt: toDate(row.earned_at),
     }))
@@ -390,9 +418,9 @@ function byPlatform(games: readonly RankedEntries[]): PlatformProgress[] {
       {
         platform,
         games: own.length,
-        unlocked: sum(own, ({ entry }) => entry.unlocked),
+        unlocked: sum(own, ({ entry }) => allUnlocked(entry)),
         covered: sum(own, ({ covered }) => covered),
-        total: sum(own, ({ entry }) => entry.total),
+        total: sum(own, ({ entry }) => allAchievements(entry)),
         sources: coverageSources(own),
       },
     ]
@@ -454,6 +482,25 @@ function share(entry: EntryRecord): number {
   return entry.total === 0 ? -1 : entry.unlocked / entry.total
 }
 
+function allUnlocked(entry: EntryRecord): number {
+  return entry.unlocked + entry.dlc_unlocked
+}
+
+function allAchievements(entry: EntryRecord): number {
+  return entry.total + entry.dlc_total
+}
+
+function baseCount(entry: EntryRecord): AchievementCount | null {
+  const isWholeGame = entry.base_total === allAchievements(entry)
+  return isWholeGame || entry.base_total === 0
+    ? null
+    : { unlocked: entry.base_unlocked, total: entry.base_total }
+}
+
+function dlcCount(entry: EntryRecord): AchievementCount | null {
+  return entry.dlc_total === 0 ? null : { unlocked: entry.dlc_unlocked, total: entry.dlc_total }
+}
+
 function toLibraryGame(
   { best, all }: RankedEntries,
   artwork: ReadonlyMap<string, string>,
@@ -479,9 +526,26 @@ function toLibraryGame(
     heroUrl: best.hero_url ?? all.find((entry) => entry.hero_url !== null)?.hero_url ?? null,
     unlocked: best.unlocked,
     total: best.total,
+    base: baseCount(best),
+    dlc: dlcCount(best),
+    unread: gameUnread(all),
     lastUnlockAt: toDate(lastUnlock),
     ...totalPlaytime(all),
   }
+}
+
+function gameUnread(entries: readonly EntryRecord[]): UnreadReason | null {
+  const reasons = entries.map(entryUnread)
+  if (reasons.includes(null)) return null
+  if (reasons.includes('pending')) return 'pending'
+  return reasons.includes('failed') ? 'failed' : 'no_achievements'
+}
+
+function entryUnread(entry: EntryRecord): UnreadReason | null {
+  if (allAchievements(entry) > 0) return null
+  if (entry.last_error !== null) return 'failed'
+  if (entry.last_ok_at !== null) return 'no_achievements'
+  return entry.account_status === 'connected' ? 'pending' : 'failed'
 }
 
 function totalPlaytime(entries: readonly EntryRecord[]): {
@@ -522,8 +586,12 @@ function toGameEntry(
     title: entry.title.trim(),
     unlocked: entry.unlocked,
     total: entry.total,
+    base: baseCount(entry),
+    dlc: dlcCount(entry),
+    sets: listAchievementSets(db, entry.id),
     achievements: listAchievements(db, entry.id, entry.title),
     appPlatinum: appPlatinum && { earnedAt: appPlatinum.earnedAt },
+    unread: entryUnread(entry),
     hasStorePage: entry.store_url !== null,
     playtimeSeconds: entry.playtime_seconds,
   }
@@ -533,6 +601,19 @@ function tagOf(title: string): string {
   return TRAILING_TAG.exec(title)?.[1]?.trim() ?? title.trim()
 }
 
+function listAchievementSets(db: DatabaseSync, platformGameId: number): AchievementSet[] {
+  const rows = db
+    .prepare(
+      `SELECT s.id, s.name, s.dlc
+       FROM achievement_set s
+       WHERE s.platform_game_id = ?
+         AND EXISTS (SELECT 1 FROM achievement a WHERE a.set_id = s.id)
+       ORDER BY s.position`,
+    )
+    .all(platformGameId) as unknown as { id: number; name: string; dlc: number }[]
+  return rows.map((row) => ({ id: row.id, name: row.name, dlc: row.dlc === 1 }))
+}
+
 function listAchievements(
   db: DatabaseSync,
   platformGameId: number,
@@ -540,7 +621,7 @@ function listAchievements(
 ): GameAchievement[] {
   const rows = db
     .prepare(
-      `SELECT a.id, a.name, a.description, a.tier, a.hidden,
+      `SELECT a.id, a.set_id, a.name, a.description, a.tier, a.hidden,
               ${ICON} AS icon_url, ${LOCKED_ICON} AS icon_locked_url,
               a.global_percent, u.id AS unlock_id, u.unlocked_at
        FROM achievement a
@@ -551,6 +632,7 @@ function listAchievements(
     )
     .all(platformGameId) as unknown as {
     id: number
+    set_id: number | null
     name: string
     description: string | null
     tier: string | null
@@ -564,6 +646,7 @@ function listAchievements(
 
   return rows.map((a) => ({
     id: a.id,
+    setId: a.set_id,
     name: a.name,
     description: a.description,
     hidden: a.hidden === 1,

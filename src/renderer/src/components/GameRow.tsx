@@ -2,7 +2,7 @@ import { Crown } from 'lucide-react'
 import { formatUnlockDate } from '@/lib/format'
 import type { LibraryGame } from '@shared/library'
 import { CoverArt } from './CoverArt'
-import { gameProgress } from './game-progress'
+import { gameProgress, UNREAD_COPY } from './game-progress'
 import { PlatformBadge } from './PlatformBadge'
 import { PlaytimeLabel } from './PlaytimeLabel'
 
@@ -48,7 +48,7 @@ export function GameRow({ game, onOpen }: GameRowProps) {
       </div>
 
       <span className="w-36 shrink-0 text-right text-xs text-fg-muted">
-        {progress.synced ? (
+        {progress.unread === null ? (
           <>
             <b className="font-semibold text-fg">{game.unlocked}</b> / {game.total}
             <span className="block">
@@ -56,7 +56,7 @@ export function GameRow({ game, onOpen }: GameRowProps) {
             </span>
           </>
         ) : (
-          'Not read yet'
+          UNREAD_COPY[progress.unread].label
         )}
       </span>
 
@@ -66,7 +66,7 @@ export function GameRow({ game, onOpen }: GameRowProps) {
         }`}
       >
         {progress.completed && <Crown aria-hidden="true" className="size-4" />}
-        {progress.synced ? `${progress.percent}%` : '–'}
+        {progress.unread === null ? `${progress.percent}%` : '–'}
       </span>
 
       <span className="hidden w-20 shrink-0 justify-end text-xs text-fg-muted lg:flex">

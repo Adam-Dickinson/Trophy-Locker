@@ -2,6 +2,7 @@ import { ProviderError } from '@shared/errors'
 import type {
   AccountCredentials,
   AccountInfo,
+  RemoteAchievementSet,
   RemoteGame,
   RemoteGameAchievements,
   RemoteGameRef,
@@ -20,6 +21,7 @@ import {
   watchSteamLocal,
 } from './local'
 import {
+  parseAchievementSets,
   parseGameSchema,
   parseGlobalPercentages,
   parseLibrary,
@@ -36,6 +38,7 @@ const PLAYER_SUMMARIES = '/ISteamUser/GetPlayerSummaries/v2/'
 const OWNED_GAMES = '/IPlayerService/GetOwnedGames/v1/'
 const RECENTLY_PLAYED = '/IPlayerService/GetRecentlyPlayedGames/v1/'
 const GAME_SCHEMA = '/ISteamUserStats/GetSchemaForGame/v2/'
+const ACHIEVEMENT_SETS = '/IPlayerService/GetGameAchievements/v1/'
 const PLAYER_ACHIEVEMENTS = '/ISteamUserStats/GetPlayerAchievements/v1/'
 const GLOBAL_PERCENTAGES = '/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/'
 
@@ -128,7 +131,7 @@ export class SteamProvider implements AchievementProvider {
   ): Promise<RemoteGameAchievements> {
     const key = requireKey(credentials)
     const appid = game.externalId
-    const [schema, player, rarity, local] = await Promise.all([
+    const [schema, player, rarity, sets, local] = await Promise.all([
       steamGet(GAME_SCHEMA, { appid, l: LANGUAGE }, { key, signal }),
       steamGet(
         PLAYER_ACHIEVEMENTS,
@@ -136,6 +139,7 @@ export class SteamProvider implements AchievementProvider {
         { key, signal },
       ),
       steamGet(GLOBAL_PERCENTAGES, { gameid: appid }, { signal }),
+      fetchAchievementSets(appid, signal),
       this.#localUnlocks(credentials.externalId, appid),
     ])
     const remote = toGameAchievements(
@@ -143,7 +147,7 @@ export class SteamProvider implements AchievementProvider {
       parsePlayerAchievements(player),
       parseGlobalPercentages(rarity),
     )
-    return withLocalUnlocks(remote, local)
+    return withLocalUnlocks(sets === null ? remote : { ...remote, sets }, local)
   }
 
   async #localUnlocks(steamId: string, appid: string): Promise<RemoteUnlock[]> {
@@ -275,4 +279,20 @@ function readSecret(credentials: AccountCredentials): { key: Secret; family: Sec
     throw new ProviderError('auth_expired', 'Steam: no API key is stored for this account')
   }
   return readSteamSecret(credentials.secret)
+}
+
+async function fetchAchievementSets(
+  appid: string,
+  signal?: AbortSignal,
+): Promise<RemoteAchievementSet[] | null> {
+  try {
+    return parseAchievementSets(
+      await steamGet(ACHIEVEMENT_SETS, { appid, language: LANGUAGE }, { signal }),
+    )
+  } catch (error) {
+    if (signal?.aborted) throw error
+    const reason = error instanceof Error ? error.message : String(error)
+    console.warn(`Steam: kept the achievement sets of ${appid} as they were (${reason})`)
+    return null
+  }
 }

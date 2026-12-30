@@ -1,5 +1,12 @@
-import type { AccountSummary } from '@shared/ipc'
-import { AccountStatus, RemoteAchievement, RemoteGame, RemoteUnlock } from '@shared/models'
+import type { ProviderErrorKind } from '@shared/errors'
+import type { AccountSummary, SyncProblem, SyncProblemReason } from '@shared/ipc'
+import {
+  AccountStatus,
+  RemoteAchievement,
+  RemoteAchievementSet,
+  RemoteGame,
+  RemoteUnlock,
+} from '@shared/models'
 import { Platform } from '@shared/platform'
 import { DatabaseSync } from 'node:sqlite'
 import { deleteEmptyGames, gameForTitle } from './game-links'
@@ -102,6 +109,45 @@ export function removeMissingAchievements(
   ).run(platformGameId, JSON.stringify(achievements.map((achievement) => achievement.externalId)))
 }
 
+export function replaceAchievementSets(
+  db: DatabaseSync,
+  platformGameId: number,
+  sets: readonly RemoteAchievementSet[],
+): void {
+  db.prepare(
+    'UPDATE achievement SET set_id = NULL WHERE platform_game_id = ? AND set_id IS NOT NULL',
+  ).run(platformGameId)
+  db.prepare(
+    `DELETE FROM achievement_set
+     WHERE platform_game_id = ? AND external_id NOT IN (SELECT value FROM json_each(?))`,
+  ).run(platformGameId, JSON.stringify(sets.map((set) => set.externalId)))
+  if (sets.length === 0) return
+
+  const upsertSet = db.prepare(`
+    INSERT INTO achievement_set (platform_game_id, external_id, name, dlc, position)
+    VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT(platform_game_id, external_id) DO UPDATE SET
+      name = excluded.name,
+      dlc = excluded.dlc,
+      position = excluded.position
+    RETURNING id
+  `)
+  const assign = db.prepare(`
+    UPDATE achievement SET set_id = ?
+    WHERE platform_game_id = ? AND external_id IN (SELECT value FROM json_each(?))
+  `)
+  sets.forEach((set, position) => {
+    const { id } = upsertSet.get(
+      platformGameId,
+      set.externalId,
+      set.name,
+      set.dlc ? 1 : 0,
+      position,
+    ) as { id: number }
+    assign.run(id, platformGameId, JSON.stringify(set.achievementExternalIds))
+  })
+}
+
 export function insertNewUnlocks(
   db: DatabaseSync,
   platformGameId: number,
@@ -182,17 +228,19 @@ export function upsertSyncState(
     cursor: string | null
     lastOkAt: Date | null
     lastError: string | null
+    errorKind?: ProviderErrorKind | null
     nextDueAt: Date | null
   },
 ): void {
   db.prepare(
     `
-    INSERT INTO sync_state (account_id, scope, cursor, last_ok_at, last_error, next_due_at)
-    VALUES (?,?,?,?,?,?)
+    INSERT INTO sync_state (account_id, scope, cursor, last_ok_at, last_error, error_kind, next_due_at)
+    VALUES (?,?,?,?,?,?,?)
     ON CONFLICT(account_id, scope) DO UPDATE SET
       cursor=excluded.cursor,
       last_ok_at=excluded.last_ok_at,
       last_error=excluded.last_error,
+      error_kind=excluded.error_kind,
       next_due_at=excluded.next_due_at
   `,
   ).run(
@@ -201,6 +249,7 @@ export function upsertSyncState(
     state.cursor,
     state.lastOkAt ? state.lastOkAt.toISOString() : null,
     state.lastError,
+    state.errorKind ?? null,
     state.nextDueAt ? state.nextDueAt.toISOString() : null,
   )
 }
@@ -262,6 +311,7 @@ export function listAccountSummaries(
     last_sync_at: string | null
   }[]
 
+  const problems = listSyncProblems(db)
   return rows.map((row) => ({
     id: row.id,
     platform: row.platform,
@@ -272,7 +322,43 @@ export function listAccountSummaries(
     unlockedCount: row.unlocked_count,
     lastSyncAt: row.last_sync_at === null ? null : new Date(row.last_sync_at),
     syncing: isSyncing(row.id),
+    syncProblem: problems.get(row.id),
   }))
+}
+
+function listSyncProblems(db: DatabaseSync): Map<number, SyncProblem> {
+  const rows = db
+    .prepare(
+      `
+    SELECT account_id, error_kind, scope = 'library' AS is_library, COUNT(*) AS failures
+    FROM sync_state
+    WHERE last_error IS NOT NULL
+    GROUP BY account_id, error_kind, is_library
+    ORDER BY is_library DESC, failures DESC
+  `,
+    )
+    .all() as {
+    account_id: number
+    error_kind: ProviderErrorKind | null
+    is_library: number
+    failures: number
+  }[]
+
+  const problems = new Map<number, SyncProblem>()
+  for (const row of rows) {
+    const known = problems.get(row.account_id)
+    problems.set(row.account_id, {
+      reason: known?.reason ?? syncProblemReason(row.error_kind),
+      failedGames: (known?.failedGames ?? 0) + (row.is_library === 1 ? 0 : row.failures),
+    })
+  }
+  return problems
+}
+
+function syncProblemReason(kind: ProviderErrorKind | null): SyncProblemReason {
+  return kind === 'private_profile' || kind === 'rate_limited' || kind === 'network'
+    ? kind
+    : 'other'
 }
 
 export function deleteAccountData(db: DatabaseSync, accountId: number): void {
@@ -282,6 +368,7 @@ export function deleteAccountData(db: DatabaseSync, accountId: number): void {
   try {
     db.prepare(`DELETE FROM unlock WHERE achievement_id IN (${achievements})`).run(accountId)
     db.prepare(`DELETE FROM achievement WHERE platform_game_id IN (${games})`).run(accountId)
+    db.prepare(`DELETE FROM achievement_set WHERE platform_game_id IN (${games})`).run(accountId)
     db.prepare(`DELETE FROM platinum WHERE platform_game_id IN (${games})`).run(accountId)
     db.prepare('DELETE FROM platform_game WHERE account_id = ?').run(accountId)
     db.prepare('DELETE FROM sync_state WHERE account_id = ?').run(accountId)

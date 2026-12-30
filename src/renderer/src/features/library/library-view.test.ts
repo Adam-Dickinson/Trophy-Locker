@@ -130,3 +130,17 @@ describe('Installed filter', () => {
     expect(clearFilters({ ...DEFAULT_VIEW, installed: true }).installed).toBe(false)
   })
 })
+
+describe('progress filters of a game with an update', () => {
+  const updated: LibraryGame = {
+    ...game(1, 'Moon Sweepers', ['steam']),
+    unlocked: 33,
+    total: 52,
+    base: { unlocked: 33, total: 33 },
+  }
+
+  it('lists it under Completed and not under In progress once the base game is finished', () => {
+    expect(applyView([updated], { ...DEFAULT_VIEW, status: 'completed' })).toEqual([updated])
+    expect(applyView([updated], { ...DEFAULT_VIEW, status: 'in_progress' })).toEqual([])
+  })
+})

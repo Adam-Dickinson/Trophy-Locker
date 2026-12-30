@@ -112,3 +112,28 @@ describe('latestUnlock', () => {
     expect(latestUnlock([])).toBeNull()
   })
 })
+
+describe('GameStats with DLC', () => {
+  it('shows the DLC count apart from the game, which can be complete without it', () => {
+    const complete = entry([achievement(1, { unlocked: true })])
+    render(<GameStats entry={{ ...complete, dlc: { unlocked: 4, total: 16 } }} />)
+
+    expect(tile('Unlocked')).toHaveTextContent('1 / 1')
+    expect(tile('Unlocked')).toHaveTextContent('+ 4 / 16 from DLC')
+    expect(tile('Completion')).toHaveTextContent('100%')
+  })
+
+  it('says the base game is completed while other achievements are left', () => {
+    const updated = entry([achievement(1, { unlocked: true }), achievement(2), achievement(3)])
+    render(<GameStats entry={{ ...updated, base: { unlocked: 1, total: 1 } }} />)
+
+    expect(tile('Completion')).toHaveTextContent('33%')
+    expect(tile('Completion')).toHaveTextContent('Base game completed · 2 achievements left')
+  })
+
+  it('says nothing about DLC for a game without any', () => {
+    render(<GameStats entry={entry([achievement(1)])} />)
+
+    expect(tile('Unlocked')).not.toHaveTextContent('DLC')
+  })
+})

@@ -96,6 +96,43 @@ describe('AccountCard sync status', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
   })
 
+  it('explains a private profile and how to fix it', () => {
+    render(
+      <AccountCard
+        account={account({ syncProblem: { reason: 'private_profile', failedGames: 12 } })}
+      />,
+    )
+
+    expect(screen.getByText(/achievements for 12 games/)).toHaveTextContent(
+      /profile is private.*“Game details” to Public.*press Resync/,
+    )
+  })
+
+  it.each([
+    ['rate_limited', 1, /achievements for 1 game, because Steam asked the app to slow down/],
+    ['network', 0, /your game list, because Steam didn’t answer/],
+    ['other', 3, /achievements for 3 games\. .*Settings, under Logs/],
+  ] as const)('explains the problem %s', (reason, failedGames, text) => {
+    render(<AccountCard account={account({ syncProblem: { reason, failedGames } })} />)
+
+    expect(screen.getByText(text)).toBeInTheDocument()
+  })
+
+  it('shows a problem during the first sync too', () => {
+    render(
+      <AccountCard
+        account={account({
+          syncing: true,
+          checkedGames: 3,
+          syncProblem: { reason: 'network', failedGames: 3 },
+        })}
+      />,
+    )
+
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+    expect(screen.getByText(/didn’t answer/)).toBeInTheDocument()
+  })
+
   it('tells a signed-out account to reconnect, and offers Reconnect in place of Resync', () => {
     const onReconnect = vi.fn()
     render(<AccountCard account={account({ status: 'needs_reauth' })} onReconnect={onReconnect} />)

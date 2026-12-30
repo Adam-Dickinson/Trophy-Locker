@@ -68,6 +68,17 @@ describe('GameCard', () => {
     expect(screen.queryByText('Completed')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['failed', 'Couldn’t sync', 'See Accounts for details'],
+    ['no_achievements', 'No achievements', 'This game has none'],
+  ] as const)('does not call a %s game syncing', (unread, label, detail) => {
+    render(<GameCard game={game({ unlocked: 0, total: 0, unread })} onOpen={vi.fn()} />)
+
+    expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.getByText(detail)).toBeInTheDocument()
+    expect(screen.queryByText('Syncing…')).not.toBeInTheDocument()
+  })
+
   it('colours the art in up to the completion point', () => {
     const { container } = render(<GameCard game={game({ unlocked: 21 })} onOpen={vi.fn()} />)
 

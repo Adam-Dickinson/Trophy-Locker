@@ -1,6 +1,6 @@
 import { ProviderError } from '@shared/errors'
 import type { Secret } from '@shared/secret'
-import { retryAfterMs } from '../http'
+import { retryAfterMs, withTimeout } from '../http'
 
 export const USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) EpicGamesLauncher'
@@ -76,6 +76,7 @@ export async function epicFetch(url: string, init: EpicFetchInit): Promise<EpicR
   try {
     response = await fetch(url, {
       ...init,
+      signal: withTimeout(init.signal),
       headers: { 'User-Agent': USER_AGENT, ...init.headers },
     })
     text = await response.text()

@@ -3,6 +3,7 @@ import { ProviderError } from '@shared/errors'
 import type {
   AccountInfo,
   RemoteAchievement,
+  RemoteAchievementSet,
   RemoteGame,
   RemoteGameAchievements,
   RemoteUnlock,
@@ -13,6 +14,9 @@ export function steamStoreUrl(appid: string | number): string {
 }
 
 export const STEAM_APP_IMAGES = 'https://media.steampowered.com/steamcommunity/public/images/apps'
+
+const OLD_ICON_PATH = /^https?:\/\/[^/]+\/steamcommunity\/public\/images\/apps\//
+const ICON_FOLDER = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/'
 
 const percentSchema = z
   .union([z.number(), z.string().trim().min(1).pipe(z.coerce.number())])
@@ -47,6 +51,29 @@ const schemaResponseSchema = z.object({
   }),
 })
 
+const achievementSetsResponseSchema = z.object({
+  response: z.object({
+    achievements: z
+      .array(
+        z.object({
+          internal_name: achievementIdSchema,
+          groupid: z.number().int().min(0).optional(),
+        }),
+      )
+      .optional(),
+    groups: z
+      .array(
+        z.object({
+          groupid: z.number().int().min(0),
+          localized_name: z.string(),
+          dlcappid: z.number().int().min(0).optional(),
+          order: z.number().int().optional(),
+        }),
+      )
+      .optional(),
+  }),
+})
+
 const playerAchievementSchema = z.object({
   apiname: achievementIdSchema,
   achieved: flagSchema,
@@ -63,7 +90,9 @@ const playerResponseSchema = z.object({
   ]),
 })
 
+const BASE_GROUP = 0
 const NO_STATS_ERROR = 'Requested app has no stats'
+const PRIVATE_PROFILE_ERROR = 'Profile is not public'
 
 const ownedGameSchema = z.object({
   appid: z.number().int().positive(),
@@ -153,11 +182,34 @@ export function parseGameSchema(json: unknown): SteamSchemaAchievement[] {
   return data.game.availableGameStats?.achievements ?? []
 }
 
+export function parseAchievementSets(json: unknown): RemoteAchievementSet[] | null {
+  const { response } = check(achievementSetsResponseSchema, json, 'achievement sets')
+  if (response.groups === undefined) return null
+  const idsByGroup = new Map<number, string[]>()
+  for (const { groupid = BASE_GROUP, internal_name: id } of response.achievements ?? []) {
+    const ids = idsByGroup.get(groupid)
+    if (ids) ids.push(id)
+    else idsByGroup.set(groupid, [id])
+  }
+  return response.groups
+    .filter((group) => group.groupid !== BASE_GROUP && idsByGroup.has(group.groupid))
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.groupid - b.groupid)
+    .map((group) => ({
+      externalId: String(group.groupid),
+      name: group.localized_name.trim() || `Set ${group.groupid}`,
+      dlc: (group.dlcappid ?? 0) > 0,
+      achievementExternalIds: idsByGroup.get(group.groupid) ?? [],
+    }))
+}
+
 export function parsePlayerAchievements(json: unknown): SteamPlayerAchievement[] {
   const { playerstats } = check(playerResponseSchema, json, 'player achievements')
   if (playerstats.success) return playerstats.achievements ?? []
   if (playerstats.error === NO_STATS_ERROR) return []
-  throw new ProviderError('other', `Steam: ${playerstats.error}`)
+  throw new ProviderError(
+    playerstats.error === PRIVATE_PROFILE_ERROR ? 'private_profile' : 'other',
+    `Steam: ${playerstats.error}`,
+  )
 }
 
 export function toGameAchievements(
@@ -197,8 +249,8 @@ function toRemoteAchievement(
     externalId: achievement.name,
     name: achievement.displayName,
     description: textOrNull(achievement.description),
-    iconUrl: textOrNull(achievement.icon),
-    iconLockedUrl: textOrNull(achievement.icongray),
+    iconUrl: iconUrl(achievement.icon),
+    iconLockedUrl: iconUrl(achievement.icongray),
     hidden: achievement.hidden === 1,
     points: null,
     tier: null,
@@ -216,6 +268,10 @@ function toRemoteUnlock(row: SteamPlayerAchievement): RemoteUnlock {
 
 function fromUnixSeconds(seconds: number): Date | null {
   return seconds > 0 ? new Date(seconds * 1000) : null
+}
+
+function iconUrl(url: string): string | null {
+  return textOrNull(url)?.replace(OLD_ICON_PATH, ICON_FOLDER) ?? null
 }
 
 function textOrNull(value: string | undefined): string | null {

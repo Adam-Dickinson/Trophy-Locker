@@ -412,3 +412,40 @@ describe('runSyncPass', () => {
     expect(fetchGame).not.toHaveBeenCalled()
   })
 })
+
+describe('achievement sets in a sync', () => {
+  const data = {
+    achievements: [achievement('a1'), achievement('a2')],
+    unlocks: [],
+  }
+  const sets = [{ externalId: '1', name: 'DLC', dlc: true, achievementExternalIds: ['a2'] }]
+  const sync = (db: DatabaseSync, remote: RemoteGameAchievements) =>
+    runSyncPass(db, getAccount(db, 1), 'g1', returning(remote), CREDENTIALS)
+
+  it('stores the sets, and keeps them when a later reply could not read them', async () => {
+    const db = seedDb()
+    await sync(db, { ...data, sets })
+    await sync(db, data)
+
+    expect(count(db, 'achievement_set')).toBe(1)
+    expect(count(db, 'achievement WHERE set_id IS NOT NULL')).toBe(1)
+  })
+
+  it('removes the sets when the game has none any more', async () => {
+    const db = seedDb()
+    await sync(db, { ...data, sets })
+    await sync(db, { ...data, sets: [] })
+
+    expect(count(db, 'achievement_set')).toBe(0)
+  })
+
+  it('announces the platinum with the last base game achievement', async () => {
+    const db = seedDb()
+    await sync(db, { ...data, sets })
+
+    const events = await sync(db, { ...data, sets, unlocks: [unlock('a1')] })
+
+    expect(events.map((event) => event.achievement.externalId)).toEqual(['a1', APP_PLATINUM_ID])
+    expect(events[1]?.achievement.description).toBe('Every base game achievement in Hades')
+  })
+})

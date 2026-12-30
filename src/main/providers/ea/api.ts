@@ -1,6 +1,6 @@
 import { ProviderError } from '@shared/errors'
 import type { Secret } from '@shared/secret'
-import { retryAfterMs } from '../http'
+import { retryAfterMs, withTimeout } from '../http'
 
 const GRAPHQL_URL = 'https://service-aggregation-layer.juno.ea.com/graphql'
 const ACHIEVEMENTS_URL = 'https://achievements.gameservices.ea.com/achievements/personas'
@@ -73,7 +73,7 @@ export async function eaFetch(url: string, init: EaFetchInit): Promise<EaReply> 
   let response: Response
   let text: string
   try {
-    response = await fetch(url, init)
+    response = await fetch(url, { ...init, signal: withTimeout(init.signal) })
     text = await response.text()
   } catch (error) {
     if (init.signal?.aborted) throw error

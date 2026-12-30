@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { ProviderError } from '@shared/errors'
 import { Secret } from '@shared/secret'
 import type { BrowserCookie } from '../browser-cookie'
-import { retryAfterMs } from '../http'
+import { retryAfterMs, withTimeout } from '../http'
 import { check } from './parse'
 
 const REFRESH_URL = 'https://login.steampowered.com/jwt/ajaxrefresh'
@@ -113,7 +113,7 @@ export async function readApiKey(refresh: Secret, signal?: AbortSignal): Promise
     response = await fetch(API_KEY_PAGE, {
       headers: { Cookie: `${SESSION_COOKIE}=${session.cookie.expose()}` },
       redirect: 'manual',
-      signal,
+      signal: withTimeout(signal),
     })
     html = await response.text()
   } catch (error) {
@@ -163,7 +163,7 @@ async function sitePost(
         ...headers,
       },
       body: new URLSearchParams(form).toString(),
-      signal,
+      signal: withTimeout(signal),
     })
     text = await response.text()
   } catch (error) {

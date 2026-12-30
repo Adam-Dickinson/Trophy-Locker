@@ -39,10 +39,10 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-async function showing(state: UpdateState) {
+async function showing(state: UpdateState, version = '1.0.0') {
   getUpdateState.mockResolvedValue(state)
   render(<UpdatesCard />)
-  await screen.findByText('Trophy Locker 1.0.0')
+  await screen.findByText(`Trophy Locker ${version}`)
 }
 
 describe('UpdatesCard', () => {
@@ -50,6 +50,18 @@ describe('UpdatesCard', () => {
     await showing(BASE)
 
     expect(screen.getByRole('region', { name: 'Updates' })).toBeInTheDocument()
+  })
+
+  it('opens the release notes up to this version, and closes them', async () => {
+    await showing({ ...BASE, currentVersion: '1.5.0' }, '1.5.0')
+
+    fireEvent.click(screen.getByRole('button', { name: 'What’s new' }))
+
+    const dialog = screen.getByRole('dialog', { name: 'What’s new in Trophy Locker' })
+    expect(dialog).toHaveTextContent('Version 1.5.0')
+    expect(dialog).not.toHaveTextContent('Version 1.5.1')
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
   it('says why checking is off when the app is not installed', async () => {

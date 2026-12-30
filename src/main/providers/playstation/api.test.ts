@@ -151,6 +151,6 @@ describe('PSN requests', () => {
     fetchMock.mockRejectedValueOnce(new DOMException('aborted', 'AbortError'))
 
     await expect(fetchTrophySummary(TOKEN, controller.signal)).rejects.toThrow('aborted')
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   })
 })

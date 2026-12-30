@@ -48,6 +48,15 @@ export function SteamConnectCard({ onConnected }: SteamConnectCardProps) {
         </p>
       </div>
 
+      <div className="rounded-control border border-line bg-surface-2/40 px-4 py-3 text-sm">
+        <p className="font-medium">Your Steam profile should be public</p>
+        <p className="mt-1 text-fg-muted">
+          Steam can refuse to share achievements from a private profile. In Steam, open your
+          profile, then Edit Profile → Privacy Settings, and set “My profile” and “Game details” to
+          Public.
+        </p>
+      </div>
+
       <label className="flex items-start gap-2 text-sm text-fg-muted">
         <input
           type="checkbox"

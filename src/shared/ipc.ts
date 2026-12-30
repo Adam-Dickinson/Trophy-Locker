@@ -7,6 +7,7 @@ import type { AccountStatus } from './models'
 import { PLATFORMS, type Platform } from './platform'
 import { DEFAULT_QUIET_HOURS, type QuietHours } from './quiet-hours'
 import type { Rarity } from './rarity'
+import type { ReleaseNote } from './release-notes'
 import type { UpdateState } from './updates'
 
 export const IPC = {
@@ -58,6 +59,8 @@ export const IPC = {
   getFeedbackPromptDue: 'feedback:get-due',
   answerFeedbackPrompt: 'feedback:answer',
   sendFeedback: 'feedback:send',
+  getUnseenReleaseNotes: 'release-notes:get-unseen',
+  markReleaseNotesSeen: 'release-notes:mark-seen',
   updateStateChanged: 'updates:state-changed',
   listLibrary: 'library:list',
   getGame: 'library:get-game',
@@ -233,6 +236,13 @@ export interface OverlayFrame {
   readonly sound: { readonly enabled: boolean; readonly volume: number }
 }
 
+export type SyncProblemReason = 'private_profile' | 'rate_limited' | 'network' | 'other'
+
+export interface SyncProblem {
+  readonly reason: SyncProblemReason
+  readonly failedGames: number
+}
+
 export interface AccountSummary {
   readonly id: number
   readonly platform: Platform
@@ -243,6 +253,7 @@ export interface AccountSummary {
   readonly unlockedCount: number
   readonly lastSyncAt: Date | null
   readonly syncing: boolean
+  readonly syncProblem?: SyncProblem
 }
 
 export type SyncScope =
@@ -397,6 +408,8 @@ export interface TrophyLockerApi {
   getFeedbackPromptDue(): Promise<boolean>
   answerFeedbackPrompt(answer: FeedbackAnswer): Promise<void>
   sendFeedback(input: FeedbackInput): Promise<FeedbackResult>
+  getUnseenReleaseNotes(): Promise<ReleaseNote[]>
+  markReleaseNotesSeen(): Promise<void>
   listLibrary(): Promise<LibraryGame[]>
   getGame(id: number): Promise<GameDetail | null>
   mergeGames(input: MergeGamesInput): Promise<void>

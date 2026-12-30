@@ -2,11 +2,13 @@ import { z } from 'zod'
 import { ProviderError } from '@shared/errors'
 import type {
   RemoteAchievement,
+  RemoteAchievementSet,
   RemoteGame,
   RemoteGameAchievements,
   RemoteUnlock,
 } from '@shared/models'
 
+const BASE_GROUP = 'default'
 const RECENT_MS = 14 * 24 * 60 * 60 * 1000
 const TIERS = new Set(['bronze', 'silver', 'gold', 'platinum'])
 const PLATFORM_LABELS: Readonly<Record<string, string>> = {
@@ -38,6 +40,7 @@ const titleTrophySchema = z.object({
   trophyName: z.string().nullish(),
   trophyDetail: z.string().nullish(),
   trophyIconUrl: z.string().nullish(),
+  trophyGroupId: z.string().nullish(),
 })
 
 const userTrophySchema = z.object({
@@ -45,6 +48,12 @@ const userTrophySchema = z.object({
   earned: z.boolean(),
   earnedDateTime: z.iso.datetime({ offset: true }).nullish(),
   trophyEarnedRate: z.string().nullish(),
+})
+
+const trophyGroupsSchema = z.object({
+  trophyGroups: z.array(
+    z.object({ trophyGroupId: z.string(), trophyGroupName: z.string().nullish() }),
+  ),
 })
 
 const titleTrophiesSchema = z.object({ trophies: z.array(titleTrophySchema) })
@@ -111,6 +120,37 @@ export function parseLibrary(pages: readonly unknown[], now: Date): readonly Rem
   return titles.map((title) => toGame(title, (nameCounts.get(gameName(title)) ?? 0) > 1, now))
 }
 
+export function hasTrophyGroups(titlePages: readonly unknown[]): boolean {
+  return titlePages.some((page) =>
+    check(titleTrophiesSchema, page, 'title trophies').trophies.some(
+      (trophy) => groupOf(trophy) !== BASE_GROUP,
+    ),
+  )
+}
+
+export function parseTrophyGroups(
+  titlePages: readonly unknown[],
+  groupsJson: unknown,
+): RemoteAchievementSet[] {
+  const trophies = titlePages.flatMap(
+    (page) => check(titleTrophiesSchema, page, 'title trophies').trophies,
+  )
+  return check(trophyGroupsSchema, groupsJson, 'trophy groups').trophyGroups.flatMap((group) => {
+    const ids = trophies
+      .filter((trophy) => groupOf(trophy) === group.trophyGroupId)
+      .map((trophy) => String(trophy.trophyId))
+    if (group.trophyGroupId === BASE_GROUP || ids.length === 0) return []
+    return [
+      {
+        externalId: group.trophyGroupId,
+        name: group.trophyGroupName?.trim() || `Group ${group.trophyGroupId}`,
+        dlc: false,
+        achievementExternalIds: ids,
+      },
+    ]
+  })
+}
+
 export function parseTrophies(
   titlePages: readonly unknown[],
   userPages: readonly unknown[],
@@ -147,6 +187,10 @@ export function parseTrophies(
     ]
   })
   return { achievements, unlocks }
+}
+
+function groupOf(trophy: z.output<typeof titleTrophySchema>): string {
+  return trophy.trophyGroupId ?? BASE_GROUP
 }
 
 function gameName(title: Title): string {

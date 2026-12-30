@@ -21,6 +21,7 @@ import { runSyncPass } from './sync-pass'
 
 export const SYNC_INTERVAL_MS = 5 * 60_000
 export const IDLE_INTERVAL_MS = 6 * 60 * 60_000
+export const PRIVATE_RETRY_MS = 60 * 60_000
 export const LIBRARY_SCOPE = 'library'
 export const READY = 'ready'
 
@@ -52,6 +53,7 @@ export class Scheduler {
 
   readonly #timers = new Map<number, ReturnType<typeof setTimeout>>()
   readonly #attempts = new Map<string, number>()
+  readonly #reported = new Map<string, string>()
   readonly #recent = new Map<number, ReadonlySet<string>>()
   readonly #inRound = new Set<number>()
   readonly #watches = new Map<number, () => void>()
@@ -162,6 +164,7 @@ export class Scheduler {
     }
 
     this.#attempts.delete(attemptKey)
+    this.#reported.delete(attemptKey)
     if (refreshed.secret && refreshed.secret.expose() !== this.#secrets.find(key)?.expose()) {
       this.#secrets.save(key, refreshed.secret)
     }
@@ -275,6 +278,7 @@ export class Scheduler {
     )
     this.#unlisted.delete(account.id)
     this.#attempts.delete(attemptKey)
+    this.#reported.delete(attemptKey)
     const nextDueAt = this.#after(this.#intervalMs)
     upsertSyncState(this.#db, account.id, LIBRARY_SCOPE, {
       cursor: state?.cursor ?? null,
@@ -375,6 +379,7 @@ export class Scheduler {
     }
 
     this.#attempts.delete(attemptKey)
+    this.#reported.delete(attemptKey)
     const nextDueAt = this.#after(this.#intervalMs)
     upsertSyncState(this.#db, account.id, scope, {
       cursor: previous?.cursor ?? null,
@@ -394,11 +399,17 @@ export class Scheduler {
     previous: SyncStateRow | null,
     err: unknown,
   ): Date | 'stop' {
+    const message = err instanceof Error ? err.message : String(err)
+    if (this.#reported.get(attemptKey) !== message) {
+      this.#reported.set(attemptKey, message)
+      console.warn(`Could not sync ${scope} (${account.platform}): ${message}`)
+    }
     const record = (nextDueAt: Date | null): void =>
       upsertSyncState(this.#db, account.id, scope, {
         cursor: previous?.cursor ?? null,
         lastOkAt: previous?.lastOkAt ?? null,
-        lastError: err instanceof Error ? err.message : String(err),
+        lastError: message,
+        errorKind: err instanceof ProviderError ? err.kind : 'other',
         nextDueAt,
       })
 
@@ -422,7 +433,8 @@ export class Scheduler {
       return nextDueAt
     }
 
-    const nextDueAt = this.#after(this.#intervalMs)
+    const isPrivate = err instanceof ProviderError && err.kind === 'private_profile'
+    const nextDueAt = this.#after(isPrivate ? PRIVATE_RETRY_MS : this.#intervalMs)
     record(nextDueAt)
     return nextDueAt
   }

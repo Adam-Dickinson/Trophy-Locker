@@ -77,11 +77,33 @@ describe('steamGet', () => {
 
   it('passes the abort signal to fetch', async () => {
     fetchMock.mockResolvedValue(reply('{}', 200, { 'content-type': JSON_TYPE }))
-    const signal = new AbortController().signal
+    const controller = new AbortController()
 
-    await steamGet('/x/', {}, { signal })
+    await steamGet('/x/', {}, { signal: controller.signal })
 
-    expect(fetchMock.mock.calls[0]?.[1]).toEqual({ signal })
+    const signal = fetchMock.mock.calls[0]?.[1]?.signal
+    expect(signal?.aborted).toBe(false)
+    controller.abort()
+    expect(signal?.aborted).toBe(true)
+  })
+
+  it('reports a server that never answers as a network error once the time limit passes', async () => {
+    const limit = new AbortController()
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal)
+    fetchMock.mockImplementation(
+      (_url, init) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('timed out', 'TimeoutError')),
+          )
+        }),
+    )
+
+    const failure = errorFrom(steamGet('/x/', {}, { signal: new AbortController().signal }))
+    limit.abort()
+
+    expect((await failure).kind).toBe('network')
+    vi.restoreAllMocks()
   })
 
   it('returns a JSON body even on a 403, for the parser to judge (rarity for an unknown app)', async () => {

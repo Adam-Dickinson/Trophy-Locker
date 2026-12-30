@@ -1,7 +1,7 @@
 import { Crown } from 'lucide-react'
 import { PlatformBadge } from '@/components/PlatformBadge'
 import { PlatinumChip } from '@/components/PlatinumChip'
-import type { RecentPlatinum } from '@shared/library'
+import { platinumDescription, type RecentPlatinum } from '@shared/library'
 
 interface PlatinumRowProps {
   platinum: RecentPlatinum
@@ -24,7 +24,7 @@ export function PlatinumRow({ platinum, when, onOpenGame }: PlatinumRowProps) {
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] font-semibold">Platinum</span>
           <span className="truncate text-[13px] text-fg/80">
-            Every achievement in {platinum.gameTitle}
+            {platinumDescription(platinum.gameTitle, platinum.baseGameOnly ?? false)}
           </span>
           <span className="mt-1 flex min-w-0 items-center gap-2 text-[13px] text-fg-muted">
             <PlatformBadge platform={platinum.platform} size={18} />

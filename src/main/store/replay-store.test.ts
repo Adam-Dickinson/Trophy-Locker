@@ -8,6 +8,7 @@ import {
   addPlatformGames,
   getPlatformGameByExternalId,
   insertNewUnlocks,
+  replaceAchievementSets,
   upsertAccount,
   upsertAchievements,
 } from './sync-store'
@@ -129,6 +130,18 @@ describe('findReplayEvent for a Platinum', () => {
     })
     expect(event?.achievement.externalId).toBe(APP_PLATINUM_ID)
     expect(event?.achievement.tier).toBe('platinum')
+  })
+
+  it('names the base game when the game has other sets', () => {
+    const platformGameId = seedGame([achievement('a'), achievement('b')], [UNLOCKED])
+    replaceAchievementSets(db, platformGameId, [
+      { externalId: '1', name: 'Update', dlc: false, achievementExternalIds: ['b'] },
+    ])
+    awardPlatinums(db, DETECTED)
+
+    expect(findReplayEvent(db, { kind: 'platinum', platformGameId })?.achievement.description).toBe(
+      'Every base game achievement in Halo Infinite',
+    )
   })
 
   it('finds nothing for a game without a Platinum', () => {

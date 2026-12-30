@@ -18,8 +18,11 @@ import {
   addPlatformGames,
   getPlatformGameByExternalId,
   insertNewUnlocks,
+  replaceAchievementSets,
+  setAccountStatus,
   upsertAccount,
   upsertAchievements,
+  upsertSyncState,
 } from './sync-store'
 
 const NOW = new Date('2026-09-23T12:00:00.000Z')
@@ -156,9 +159,12 @@ describe('listLibraryGames', () => {
         platforms: ['steam'],
         coverUrl: 'https://cover/400.jpg',
         portraitUrl: null,
+        base: null,
+        dlc: null,
         heroUrl: null,
         unlocked: 2,
         total: 3,
+        unread: null,
         lastUnlockAt: new Date('2026-09-05T10:00:00Z'),
         playtimeSeconds: null,
         playtimePartial: false,
@@ -185,6 +191,60 @@ describe('listLibraryGames', () => {
     expect(listLibraryGames(db)[0]).toMatchObject({ unlocked: 0, total: 0, lastUnlockAt: null })
   })
 
+  describe('why a game has no achievements to show', () => {
+    function syncState(externalId: string, lastOkAt: Date | null, lastError: string | null): void {
+      upsertSyncState(db, 1, `game:${externalId}`, {
+        cursor: null,
+        lastOkAt,
+        lastError,
+        nextDueAt: null,
+      })
+    }
+
+    it('is pending until its first read', () => {
+      const { gameId } = seedGame('1', 'Fresh', 0)
+
+      expect(listLibraryGames(db)[0]?.unread).toBe('pending')
+      expect(getGameDetail(db, gameId)?.entries[0]?.unread).toBe('pending')
+    })
+
+    it('says the read failed', () => {
+      const { gameId } = seedGame('1', 'Private', 0)
+      syncState('1', null, 'Steam: Profile is not public')
+
+      expect(listLibraryGames(db)[0]?.unread).toBe('failed')
+      expect(getGameDetail(db, gameId)?.entries[0]?.unread).toBe('failed')
+    })
+
+    it('says the game has none once a read succeeded', () => {
+      seedGame('1', 'Plain', 0)
+      syncState('1', NOW, null)
+
+      expect(listLibraryGames(db)[0]?.unread).toBe('no_achievements')
+    })
+
+    it('does not promise a read for an account that is no longer syncing', () => {
+      seedGame('1', 'Fresh', 0)
+      setAccountStatus(db, 1, 'needs_reauth')
+
+      expect(listLibraryGames(db)[0]?.unread).toBe('failed')
+    })
+
+    it('keeps showing achievements read before a failure', () => {
+      seedGame('1', 'Portal', 3)
+      syncState('1', NOW, 'offline')
+
+      expect(listLibraryGames(db)[0]).toMatchObject({ total: 3, unread: null })
+    })
+
+    it('is not a gap for a linked game when another copy has achievements', () => {
+      seedGame('1', 'Portal', 0)
+      seedGame('x1', 'Portal', 2, [], 'xbox')
+
+      expect(listLibraryGames(db)).toMatchObject([{ total: 2, unread: null }])
+    })
+  })
+
   it('puts the most recently unlocked first, then games with no dated unlock by title', () => {
     seedGame('1', 'b game', 1)
     seedGame('2', 'Old', 1, [new Date('2026-01-01T00:00:00Z')])
@@ -206,9 +266,12 @@ describe('listLibraryGames', () => {
         platforms: ['ea', 'steam', 'playstation'],
         coverUrl: 'https://cover/1.jpg',
         portraitUrl: null,
+        base: null,
+        dlc: null,
         heroUrl: null,
         unlocked: 2,
         total: 2,
+        unread: null,
         lastUnlockAt: new Date('2026-09-10T00:00:00Z'),
         playtimeSeconds: null,
         playtimePartial: false,
@@ -1059,6 +1122,7 @@ describe('platinums', () => {
       gameId: portal.gameId,
       platformGameId: portal.platformGameId,
       gameTitle: 'Portal',
+      baseGameOnly: false,
       platform: 'steam',
       unlockedAt: T2,
     })
@@ -1100,5 +1164,102 @@ describe('platinums', () => {
     awardPlatinums(db)
 
     expect(getDashboardStats(db, NOW).platinums).toBe(2)
+  })
+})
+
+describe('achievement sets', () => {
+  const at = new Date('2026-09-10T00:00:00.000Z')
+
+  function seedSets(unlocked: number, dlc: boolean): Seeded {
+    const seeded = seedGame('457140', 'Oxygen Not Included', 5, Array(unlocked).fill(at))
+    replaceAchievementSets(db, seeded.platformGameId, [
+      {
+        externalId: '1',
+        name: 'Spaced Out!',
+        dlc,
+        achievementExternalIds: ['457140-3', '457140-4'],
+      },
+    ])
+    return seeded
+  }
+
+  it('counts DLC achievements apart from the game they belong to', () => {
+    const { gameId } = seedSets(4, true)
+
+    expect(listLibraryGames(db)[0]).toMatchObject({
+      unlocked: 3,
+      total: 3,
+      dlc: { unlocked: 1, total: 2 },
+    })
+    expect(getGameDetail(db, gameId)?.entries[0]).toMatchObject({
+      unlocked: 3,
+      total: 3,
+      dlc: { unlocked: 1, total: 2 },
+    })
+  })
+
+  it('counts a set that is not DLC as part of the game', () => {
+    seedSets(3, false)
+
+    expect(listLibraryGames(db)[0]).toMatchObject({ unlocked: 3, total: 5, dlc: null })
+  })
+
+  it('calls a game complete without its DLC, and still counts every unlock', () => {
+    seedSets(4, true)
+
+    const stats = getDashboardStats(db, NOW)
+
+    expect(stats.completedGames).toBe(1)
+    expect(stats.nearlyThere).toEqual([])
+    expect(stats).toMatchObject({ unlockedAchievements: 4, totalAchievements: 5 })
+    expect(stats.platforms[0]).toMatchObject({ unlocked: 4, total: 5 })
+  })
+
+  it('calls a game complete once its base game is, whatever an update adds', () => {
+    seedSets(3, false)
+
+    expect(listLibraryGames(db)[0]).toMatchObject({
+      unlocked: 3,
+      total: 5,
+      base: { unlocked: 3, total: 3 },
+    })
+    const stats = getDashboardStats(db, NOW)
+    expect(stats.completedGames).toBe(1)
+    expect(stats.nearlyThere).toEqual([])
+  })
+
+  it('does not call a game complete for finishing only an update', () => {
+    const { platformGameId } = seedGame('1', 'Portal', 3, [at])
+    replaceAchievementSets(db, platformGameId, [
+      { externalId: '1', name: 'Update', dlc: false, achievementExternalIds: ['1-0'] },
+    ])
+
+    expect(getDashboardStats(db, NOW).completedGames).toBe(0)
+  })
+
+  it('says in Activity that a platinum is for the base game', () => {
+    seedSets(3, false)
+    awardPlatinums(db)
+
+    expect(listActivity(db, 10).unlocks[0]).toMatchObject({ kind: 'platinum', baseGameOnly: true })
+  })
+
+  it('lists the sets of a game and the set of each achievement', () => {
+    const { gameId } = seedSets(0, true)
+
+    const entry = getGameDetail(db, gameId)?.entries[0]
+
+    expect(entry?.sets).toEqual([{ id: expect.any(Number), name: 'Spaced Out!', dlc: true }])
+    const setId = entry?.sets?.[0]?.id
+    expect(entry?.achievements.map((a) => a.setId)).toEqual([null, null, null, setId, setId])
+  })
+
+  it('leaves out a set with no achievements here', () => {
+    const { gameId, platformGameId } = seedGame('1', 'Portal', 2)
+    replaceAchievementSets(db, platformGameId, [
+      { externalId: '1', name: 'Empty', dlc: true, achievementExternalIds: ['unknown'] },
+    ])
+
+    expect(getGameDetail(db, gameId)?.entries[0]?.sets).toEqual([])
   })
 })

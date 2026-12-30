@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MergeGamesInput, ReplayTarget, UnlinkGameInput } from '@shared/ipc'
 import type { GameAchievement, GameDetail as GameDetailData, GameEntry } from '@shared/library'
+import { formatUnlockDate } from '@/lib/format'
 import { fakeApi } from '@/test/fake-api'
 import { fakeLayout, renderScrolled } from '@/test/layout'
 import { GameDetail } from './GameDetail'
@@ -296,14 +297,18 @@ describe('GameDetail', () => {
     await vi.waitFor(() => expect(unlockedTile()).toHaveTextContent('3 / 4'))
   })
 
-  it('says when the achievements have not been read yet', async () => {
+  it.each([
+    [undefined, /achievements haven’t been read yet/],
+    ['failed', /achievements couldn’t be read/],
+    ['no_achievements', 'This game has no achievements.'],
+  ] as const)('says why there are no achievements to show (%s)', async (unread, text) => {
     getGame.mockResolvedValue({
       game: { ...DETAIL.game, unlocked: 0, total: 0 },
-      entries: [entry({ achievements: [], unlocked: 0, total: 0 })],
+      entries: [entry({ achievements: [], unlocked: 0, total: 0, unread })],
     })
     renderScrolled(<GameDetail id={7} onBack={onBack} />)
 
-    expect(await screen.findByText(/achievements haven't been read yet/)).toBeInTheDocument()
+    expect(await screen.findByText(text)).toBeInTheDocument()
   })
 
   it('shows no platform tabs and no Unlink button for a game on one platform', async () => {
@@ -522,5 +527,124 @@ describe('GameDetail store page', () => {
 
       expect(screen.queryByRole('button', { name: /^Play/ })).not.toBeInTheDocument()
     })
+  })
+})
+
+describe('GameDetail with achievement sets', () => {
+  const SETS = [
+    { id: 1, name: 'Spaced Out!', dlc: true },
+    { id: 2, name: 'Update 1.1', dlc: false },
+  ]
+  const withSets: GameDetailData = {
+    ...DETAIL,
+    entries: [
+      entry({
+        sets: SETS,
+        achievements: [
+          achievement(1, { name: 'Leave', unlocked: true }),
+          achievement(2, { name: 'Stay' }),
+          achievement(3, {
+            name: 'Teleport',
+            setId: 1,
+            unlocked: true,
+            unlockedAt: new Date(2025, 1, 4),
+          }),
+          achievement(4, { name: 'Extra', setId: 2 }),
+        ],
+      }),
+    ],
+  }
+  const headings = () =>
+    screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
+  const section = (name: string) => screen.getByRole('region', { name })
+
+  beforeEach(() => getGame.mockResolvedValue(withSets))
+
+  it('splits the achievements into the base game and its sets, each with a count', async () => {
+    renderScrolled(<GameDetail id={7} onBack={onBack} />)
+    await screen.findByRole('region', { name: 'Base game' })
+
+    expect(headings()).toEqual(['Base game', 'Spaced Out!', 'Update 1.1'])
+    expect(section('Base game')).toHaveTextContent('1 / 2')
+    expect(section('Spaced Out!')).toHaveTextContent('1 / 1')
+    expect(within(section('Spaced Out!')).getByText('DLC')).toBeInTheDocument()
+    expect(within(section('Update 1.1')).queryByText('DLC')).not.toBeInTheDocument()
+    expect(
+      within(section('Base game')).getByRole('progressbar', {
+        name: 'Base game achievements unlocked',
+      }),
+    ).toHaveAttribute('aria-valuenow', '50')
+  })
+
+  it('hides a set with nothing to show under the filter, and keeps full counts', async () => {
+    renderScrolled(<GameDetail id={7} onBack={onBack} />)
+    await screen.findByRole('region', { name: 'Base game' })
+
+    fireEvent.click(screen.getByRole('button', { name: /^Locked/ }))
+
+    expect(headings()).toEqual(['Base game', 'Update 1.1'])
+    expect(section('Base game')).toHaveTextContent('1 / 2')
+    expect(within(section('Base game')).queryByText('Leave')).not.toBeInTheDocument()
+  })
+
+  const toggle = (name: string) => screen.getByRole('button', { name })
+
+  it('closes a completed set at first, with its date, and opens it on a click', async () => {
+    renderScrolled(<GameDetail id={7} onBack={onBack} />)
+    await screen.findByRole('region', { name: 'Base game' })
+
+    expect(section('Spaced Out!')).toHaveTextContent(
+      `Completed ${formatUnlockDate(new Date(2025, 1, 4))}`,
+    )
+    expect(toggle('Spaced Out!')).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Teleport')).not.toBeInTheDocument()
+    expect(toggle('Base game')).toHaveAttribute('aria-expanded', 'true')
+    expect(section('Base game')).not.toHaveTextContent('Completed')
+
+    fireEvent.click(toggle('Spaced Out!'))
+    expect(within(section('Spaced Out!')).getByText('Teleport')).toBeInTheDocument()
+
+    fireEvent.click(toggle('Base game'))
+    expect(screen.queryByText('Stay')).not.toBeInTheDocument()
+  })
+
+  it('opens a completed set when the filter or search leaves something in it', async () => {
+    renderScrolled(<GameDetail id={7} onBack={onBack} />)
+    await screen.findByRole('region', { name: 'Base game' })
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search achievements' }), {
+      target: { value: 'tele' },
+    })
+
+    expect(headings()).toEqual(['Spaced Out!'])
+    expect(screen.getByText('Teleport')).toBeInTheDocument()
+  })
+
+  it('keeps every set open when all of them are completed', async () => {
+    getGame.mockResolvedValue({
+      ...DETAIL,
+      entries: [
+        entry({
+          sets: SETS,
+          achievements: [
+            achievement(1, { name: 'Leave', unlocked: true }),
+            achievement(3, { name: 'Teleport', setId: 1, unlocked: true }),
+          ],
+        }),
+      ],
+    })
+    renderScrolled(<GameDetail id={7} onBack={onBack} />)
+
+    await screen.findByRole('region', { name: 'Base game' })
+    expect(within(section('Base game')).getByText('Leave')).toBeInTheDocument()
+    expect(within(section('Spaced Out!')).getByText('Teleport')).toBeInTheDocument()
+  })
+
+  it('keeps one plain list for a game without sets', async () => {
+    getGame.mockResolvedValue(DETAIL)
+    renderScrolled(<GameDetail id={7} onBack={onBack} />)
+
+    expect(await screen.findByRole('list', { name: 'Achievements' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2 })).not.toBeInTheDocument()
   })
 })
