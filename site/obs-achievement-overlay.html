@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Achievement overlay for OBS: Steam, Xbox and PlayStation - Trophy Locker</title>
+    <meta
+      name="description"
+      content="Show Steam, Xbox, PlayStation and other achievement pop-ups on stream with a free OBS Browser Source. Setup steps, sound, and fixes."
+    />
+    <link rel="canonical" href="https://adam-dickinson.github.io/Trophy-Locker/obs-achievement-overlay.html" />
+    <meta name="theme-color" content="#080a10" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="Trophy Locker" />
+    <meta property="og:url" content="https://adam-dickinson.github.io/Trophy-Locker/obs-achievement-overlay.html" />
+    <meta property="og:title" content="Achievement overlay for OBS: Steam, Xbox and PlayStation - Trophy Locker" />
+    <meta
+      property="og:description"
+      content="Show Steam, Xbox, PlayStation and other achievement pop-ups on stream with a free OBS Browser Source. Setup steps, sound, and fixes."
+    />
+    <meta property="og:image" content="https://adam-dickinson.github.io/Trophy-Locker/icon.png" />
+    <meta name="twitter:card" content="summary" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="stylesheet" href="guide.css" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="bar">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="32" height="32" />Trophy Locker</a>
+      <a class="btn btn-small" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest">Download</a>
+    </header>
+
+    <main id="main">
+      <h1>Show achievement pop-ups on stream with OBS</h1>
+      <p class="lede">
+        OBS's Game Capture records the game and not the windows on top of it, so desktop achievement pop-ups don't reach
+        your viewers. Trophy Locker also serves its pop-ups as a page that OBS can load as a Browser Source.
+      </p>
+
+      <div class="toast platinum" role="img" aria-label="Example pop-up: Platinum unlocked, Hollow Meridian">
+        <img src="icon.svg" alt="" width="52" height="52" />
+        <div>
+          <p class="toast-heading">Platinum unlocked</p>
+          <p class="toast-title">Hollow Meridian</p>
+          <p>Every trophy earned</p>
+          <p>PlayStation, Hollow Meridian</p>
+        </div>
+        <span class="percent">3.8%</span>
+      </div>
+
+      <h2>Set it up</h2>
+      <ol>
+        <li><a href="./#install">Install Trophy Locker</a> and connect the platforms you play on.</li>
+        <li>In <strong>Settings</strong>, find <strong>Stream overlay</strong> and turn on <strong>Show unlocks on stream</strong>.</li>
+        <li>Press <strong>Copy</strong> next to the Browser Source URL. By default it uses port <code>47821</code>.</li>
+        <li>In OBS, add a <strong>Browser</strong> source to your scene and paste the URL.</li>
+        <li>Set the width to about <code>480</code> and the height to about <code>400</code>.</li>
+        <li>Tick <strong>Control audio via OBS</strong> if you want viewers to hear the chime.</li>
+        <li>Back in Trophy Locker, press <strong>Send test to stream</strong>, then move the source where you want it.</li>
+      </ol>
+
+      <h2>What viewers see</h2>
+      <p>
+        They see the same animated pop-up you get on your desktop: the achievement, the game, the platform, and the
+        rarity when the platform shares it. Up to three show at once, and a big burst is grouped into one. It works for
+        Steam, Xbox, PlayStation, Epic, Ubisoft, EA, shadPS4 and RPCS3.
+      </p>
+
+      <h2>Avoid seeing everything twice</h2>
+      <p>
+        You can pause the desktop pop-ups from the tray while you are live. The stream overlay has its own switch, so it
+        keeps working. Its chime and volume are separate too, so your stream can hear the sound while your desktop stays
+        quiet.
+      </p>
+
+      <h2>If nothing shows up</h2>
+      <ul>
+        <li><strong>Check that Trophy Locker is running.</strong> The page only exists while the app is open or in the tray.</li>
+        <li>
+          <strong>Check the port.</strong> If another program uses it, Settings shows an error. Pick another port, then copy
+          the new URL into OBS.
+        </li>
+        <li>
+          <strong>Check your filters.</strong> Minimum rarity and the platform switches apply to the stream as well.
+        </li>
+        <li>
+          <strong>Using a second streaming PC?</strong> The overlay only answers on the PC that Trophy Locker runs on, so
+          OBS has to run on that PC too.
+        </li>
+        <li>
+          <strong>Give it time.</strong> Steam unlocks arrive within seconds. Most other platforms are checked about every
+          five minutes, so use the test button to check your scene.
+        </li>
+      </ul>
+
+      <h2>Is it private?</h2>
+      <p>
+        The overlay is off until you turn it on, and other devices can't open it. It contains only what the pop-up shows,
+        never your sign-ins or account IDs.
+      </p>
+
+      <div class="note">
+        <strong>See it live:</strong>
+        <a href="https://www.youtube.com/watch?v=kiyRVteyv4o">the five-minute demo video</a> shows the pop-ups on PC and
+        on stream.
+      </div>
+
+      <section class="cta">
+        <h2>Try it</h2>
+        <p>
+          Trophy Locker is free and open source, for Windows 10 and 11. The installer isn't code-signed yet, so Windows
+          may warn you the first time. <a href="./#install">See how to install it</a>.
+        </p>
+        <a class="btn" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest">Download for Windows</a>
+      </section>
+    </main>
+
+    <footer>
+      <nav aria-label="More pages">
+        <a href="./">Home</a>
+        <a href="trophy-popups-pc.html">Trophy pop-ups on PC</a>
+        <a href="emulator-trophy-tracker.html">RPCS3 and shadPS4 trophies</a>
+        <a href="https://github.com/Adam-Dickinson/Trophy-Locker">Source code</a>
+      </nav>
+      <p>
+        Trophy Locker is not affiliated with or endorsed by Sony, Microsoft, Valve, Epic, Ubisoft, EA, OBS or any
+        emulator project.
+      </p>
+    </footer>
+  </body>
+</html>

@@ -310,13 +310,18 @@
         margin: 0;
         font-family: var(--display);
         font-weight: 800;
-        font-size: clamp(44px, 6.4vw, 76px);
-        line-height: 1;
+        font-size: clamp(38px, 5vw, 60px);
+        line-height: 1.04;
         letter-spacing: -0.035em;
       }
       h1 em {
         font-style: normal;
         color: var(--primary);
+      }
+      .tagline {
+        margin: 0 0 16px;
+        font-weight: 600;
+        color: var(--fg-muted);
       }
       .lede {
         margin: 24px 0 0;
@@ -730,6 +735,43 @@
           var(--surface-1);
       }
 
+      .guides,
+      .faq {
+        padding: 120px 0 0;
+      }
+      .guide-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 48px;
+      }
+      .guide-grid a {
+        color: var(--fg);
+        text-decoration: none;
+      }
+      .guide-grid a::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+      }
+      .guide-grid .cell:hover {
+        border-color: rgb(255 255 255 / 0.24);
+      }
+      .nowrap {
+        white-space: nowrap;
+      }
+      .faq-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 40px 64px;
+        margin-top: 48px;
+      }
+      .faq-grid p {
+        margin: 10px 0 0;
+        color: var(--fg-muted);
+        max-width: 60ch;
+      }
+
       .install {
         display: grid;
         grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
@@ -896,8 +938,14 @@
           position: static;
         }
         .features,
+        .guides,
+        .faq,
         .video {
           padding-top: 96px;
+        }
+        .guide-grid,
+        .faq-grid {
+          grid-template-columns: minmax(0, 1fr);
         }
       }
 
@@ -1037,6 +1085,7 @@
         </a>
         <div class="nav-links">
           <a class="hide-sm" href="#features">Features</a>
+          <a class="hide-sm" href="#guides">Guides</a>
           <a class="hide-sm" href="#install">Install</a>
           <a class="btn btn-primary btn-small" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest" data-download>
             <svg class="icon" aria-hidden="true"><use href="#i-download" /></svg>
@@ -1050,10 +1099,11 @@
       <div class="wrap" id="top">
         <section class="hero" aria-labelledby="hero-title">
           <div>
-            <h1 id="hero-title">Every trophy.<br /><em>One locker.</em></h1>
+            <p class="tagline">Every trophy. One locker.</p>
+            <h1 id="hero-title">One achievement tracker for <em>Steam, Xbox and PlayStation.</em></h1>
             <p class="lede">
-              A free achievement tracker for PC. It tracks achievements and trophies across Steam, Xbox,
-              PlayStation, Epic, Ubisoft, EA and emulators, and unlocks pop up the moment they happen.
+              Trophy Locker is a free PC app that puts every achievement and trophy in one library, with a pop-up
+              when you unlock one. It works with Epic, Ubisoft, EA and two emulators too.
             </p>
             <div class="cta-row">
               <a class="btn btn-primary" href="https://github.com/Adam-Dickinson/Trophy-Locker/releases/latest" data-download>
@@ -1100,7 +1150,7 @@
                 <div class="toast-game"><b style="color: var(--steam)">Steam</b> Starfall Drift</div>
               </div>
               <div class="toast-side">
-                <span class="percent">2.7%</span>
+                <span class="percent">1.4%</span>
                 <span class="chip"><svg class="gem" aria-hidden="true"><use href="#i-sparkle" /></svg>Ultra rare</span>
               </div>
               <span class="shine" aria-hidden="true"></span>
@@ -1118,7 +1168,7 @@
                 <div class="toast-game"><b style="color: var(--xbox)">Xbox</b> Kite Runner Rally</div>
               </div>
               <div class="toast-side">
-                <span class="percent">11.6%</span>
+                <span class="percent">7.6%</span>
                 <span class="chip"><svg class="gem" aria-hidden="true"><use href="#i-hexagon" /></svg>Rare</span>
               </div>
             </div>
@@ -1229,6 +1279,24 @@
           </div>
         </section>
 
+        <section class="guides" id="guides" aria-labelledby="guides-title">
+          <h2 id="guides-title">Guides</h2>
+          <div class="guide-grid">
+            <article class="cell">
+              <h3><a href="trophy-popups-pc.html">PlayStation-style trophy <span class="nowrap">pop-ups</span> on PC</a></h3>
+              <p>What the pop-ups show, how fast they appear, and how platinums work for PC games.</p>
+            </article>
+            <article class="cell">
+              <h3><a href="obs-achievement-overlay.html">Achievement pop-ups on stream with OBS</a></h3>
+              <p>Set up the Browser Source, send the chime to your stream, and fix common problems.</p>
+            </article>
+            <article class="cell">
+              <h3><a href="emulator-trophy-tracker.html">Track RPCS3 and shadPS4 trophies</a></h3>
+              <p>Connect your PS3 and PS4 emulators, and see what works today.</p>
+            </article>
+          </div>
+        </section>
+
         <section class="install" id="install" aria-labelledby="install-title">
           <div class="install-head reveal">
             <h2 id="install-title">Up and running in a minute.</h2>
@@ -1264,6 +1332,52 @@
               </div>
             </li>
           </ol>
+        </section>
+
+        <section class="faq" id="faq" aria-labelledby="faq-title">
+          <h2 id="faq-title">Common questions</h2>
+          <div class="faq-grid">
+            <div>
+              <h3>Is Trophy Locker free?</h3>
+              <p>
+                Yes. There is no paid version and there are no ads. The source code is public under the GPL-3.0 license.
+              </p>
+            </div>
+            <div>
+              <h3>Can I see Steam and PlayStation progress together?</h3>
+              <p>
+                Yes. Connect both and they share one library. A game you own on more than one platform is linked and shown once, and
+                you can merge or unlink games yourself.
+              </p>
+            </div>
+            <div>
+              <h3>Does it need my passwords?</h3>
+              <p>
+                No. You sign in on each platform's own page, and Trophy Locker never stores your password. It keeps the
+                sign-in it gets back encrypted on your PC.
+              </p>
+            </div>
+            <div>
+              <h3>How fast do unlocks show up?</h3>
+              <p>
+                Steam unlocks pop up within seconds. Other platforms are checked about every five minutes for games you have played
+                recently. PlayStation trophies also have to sync from your console first.
+              </p>
+            </div>
+            <div>
+              <h3>Are the connections official?</h3>
+              <p>
+                Steam uses its official Web API. Xbox, PlayStation, Epic, Ubisoft and EA don't offer one for apps like this, so those
+                connections are unofficial, optional, and labelled in the app. They can stop working without notice.
+              </p>
+            </div>
+            <div>
+              <h3>Does it run on Mac or Linux?</h3>
+              <p>
+                Not at the moment. The installer is for Windows 10 and 11.
+              </p>
+            </div>
+          </div>
         </section>
 
         <section class="closing reveal" aria-labelledby="closing-title">
