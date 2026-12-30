@@ -8,6 +8,7 @@ export type ProviderErrorKind =
   | 'parse'
   /** This provider can't do that (e.g. no public API). */
   | 'unsupported'
+  | 'private_profile'
   | 'other'
 
 interface ProviderErrorOptions {

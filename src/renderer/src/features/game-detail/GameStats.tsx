@@ -1,8 +1,8 @@
 import type { ReactNode } from 'react'
 import { RarityChip } from '@/components/RarityChip'
-import { formatPlaytime, formatTime, formatUnlockDay } from '@/lib/format'
+import { formatPlaytime, formatTime, formatUnlockDay, plural } from '@/lib/format'
 import { completionPercent } from '@shared/dashboard'
-import type { GameAchievement, GameEntry } from '@shared/library'
+import { type GameAchievement, type GameEntry, isCompleted } from '@shared/library'
 import { rarityFromPercent } from '@shared/rarity'
 import { byRarity } from './achievement-view'
 import { entryLabel } from './entry-label'
@@ -47,13 +47,20 @@ export function GameStats({ entry }: { entry: GameEntry }) {
             style={{ width: `${percent}%` }}
           />
         </div>
+        {entry.dlc && (
+          <span className="text-xs text-fg-muted">
+            + {entry.dlc.unlocked} / {entry.dlc.total} from DLC
+          </span>
+        )}
       </Tile>
       <Tile label="Completion">
         <span className="font-display text-[34px] leading-9 font-extrabold text-primary">
           {percent}%
         </span>
         <span className="text-xs text-fg-muted">
-          {left === 0 ? 'All done' : `${left} achievements left`}
+          {left === 0
+            ? 'All done'
+            : `${isCompleted(entry) ? 'Base game completed · ' : ''}${plural(left, 'achievement')} left`}
         </span>
       </Tile>
       <Tile label="Rarest held">

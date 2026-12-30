@@ -41,6 +41,7 @@ const DEFAULT_REPLIES: Record<string, FakeReply> = {
   '/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/': {
     body: fixtureText('global-pct-883710.json'),
   },
+  '/IPlayerService/GetGameAchievements/v1/': { body: '{"response":{}}' },
 }
 
 let replies: Record<string, FakeReply>
@@ -327,12 +328,56 @@ describe('SteamProvider', () => {
     })
 
     it('passes the abort signal to every request', async () => {
-      const signal = new AbortController().signal
+      const controller = new AbortController()
 
-      await provider.fetchGame(CREDENTIALS, { externalId: '883710' }, signal)
+      await provider.fetchGame(CREDENTIALS, { externalId: '883710' }, controller.signal)
+      controller.abort()
 
-      expect(fetchMock).toHaveBeenCalledTimes(3)
-      for (const call of fetchMock.mock.calls) expect(call[1]).toEqual({ signal })
+      expect(fetchMock).toHaveBeenCalledTimes(4)
+      for (const call of fetchMock.mock.calls) expect(call[1]?.signal?.aborted).toBe(true)
+    })
+
+    it('adds the achievement sets, asked for without the key', async () => {
+      replies['/IPlayerService/GetGameAchievements/v1/'] = {
+        body: JSON.stringify({
+          response: {
+            achievements: [
+              { internal_name: 'NEW_ACHIEVEMENT_1_1', groupid: 0 },
+              { internal_name: 'NEW_ACHIEVEMENT_1_7', groupid: 1 },
+            ],
+            groups: [
+              { groupid: 0, localized_name: '' },
+              { groupid: 1, localized_name: 'The Ghost Survivors', dlcappid: 900000 },
+            ],
+          },
+        }),
+      }
+
+      const result = await provider.fetchGame(CREDENTIALS, { externalId: '883710' })
+
+      expect(result.sets).toEqual([
+        {
+          externalId: '1',
+          name: 'The Ghost Survivors',
+          dlc: true,
+          achievementExternalIds: ['NEW_ACHIEVEMENT_1_7'],
+        },
+      ])
+      const sets = requestTo('/IPlayerService/GetGameAchievements/v1/')
+      expect(sets.searchParams.get('appid')).toBe('883710')
+      expect(sets.searchParams.has('key')).toBe(false)
+    })
+
+    it('still returns the game, with its sets unknown, when the sets cannot be read', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      replies['/IPlayerService/GetGameAchievements/v1/'] = { body: 'down', status: 503 }
+
+      const result = await provider.fetchGame(CREDENTIALS, { externalId: '883710' })
+
+      expect(result.achievements).toHaveLength(4)
+      expect(result.sets).toBeUndefined()
+      expect(warn).toHaveBeenCalledOnce()
+      warn.mockRestore()
     })
 
     describe('with Steam installed locally', () => {

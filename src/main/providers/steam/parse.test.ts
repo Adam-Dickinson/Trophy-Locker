@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ProviderError } from '@shared/errors'
 import {
+  parseAchievementSets,
   parseGameSchema,
   parseGlobalPercentages,
   parseLibrary,
@@ -90,6 +91,7 @@ describe('parseGlobalPercentages', () => {
 })
 
 const ICONS = 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/883710'
+const SHOWN_ICONS = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/883710'
 const LEON = "Complete Leon's story."
 
 function schemaEntry(overrides: Partial<SteamSchemaAchievement> = {}): SteamSchemaAchievement {
@@ -181,13 +183,16 @@ describe('parsePlayerAchievements', () => {
     expect(parsePlayerAchievements({ playerstats: { success: true } })).toEqual([])
   })
 
-  it('passes any other Steam error on as an `other` error with Steam’s text', () => {
+  it.each([
+    ['Profile is not public', 'private_profile'],
+    ['Something else', 'other'],
+  ])('passes the Steam error "%s" on as `%s` with Steam’s text', (text, kind) => {
     const error = parseErrorFrom(() =>
-      parsePlayerAchievements({ playerstats: { success: false, error: 'Profile is not public' } }),
+      parsePlayerAchievements({ playerstats: { success: false, error: text } }),
     )
 
-    expect(error.kind).toBe('other')
-    expect(error.message).toContain('Profile is not public')
+    expect(error.kind).toBe(kind)
+    expect(error.message).toContain(text)
   })
 
   it.each([
@@ -223,8 +228,8 @@ describe('toGameAchievements', () => {
       externalId: 'NEW_ACHIEVEMENT_1_7',
       name: 'A Hero Emerges',
       description: LEON,
-      iconUrl: `${ICONS}/6fd6449a3aa8909f9760cd5899e78b00846357c3.jpg`,
-      iconLockedUrl: `${ICONS}/aec9f3abc08a82e4c9fef76857cc4c24a2816bf8.jpg`,
+      iconUrl: `${SHOWN_ICONS}/6fd6449a3aa8909f9760cd5899e78b00846357c3.jpg`,
+      iconLockedUrl: `${SHOWN_ICONS}/aec9f3abc08a82e4c9fef76857cc4c24a2816bf8.jpg`,
       hidden: false,
       points: null,
       tier: null,
@@ -486,5 +491,84 @@ describe('parsePlayerSummary', () => {
     ['an empty display name', { response: { players: [{ steamid: '1', personaname: '' }] } }],
   ])('throws a parse error for %s', (_label, json) => {
     expect(parseErrorFrom(() => parsePlayerSummary(json)).kind).toBe('parse')
+  })
+})
+
+describe('parseAchievementSets', () => {
+  it('reads every set outside the base game, with its achievements', () => {
+    const sets = parseAchievementSets(fixture('game-achievements-457140.json'))
+
+    expect(sets?.map((set) => set.name)).toEqual([
+      'Spaced Out!',
+      'The Frosty Planet Pack',
+      'The Bionic Booster Pack',
+      'The Prehistoric Planet Pack',
+      'The Aquatic Planet Pack',
+    ])
+    expect(sets?.[0]).toEqual({
+      externalId: '1',
+      name: 'Spaced Out!',
+      dlc: true,
+      achievementExternalIds: ['FIRST_TELEPORT', 'SOFT_LAUNCH'],
+    })
+  })
+
+  const reply = (groups: object[], groupid = 1) => ({
+    response: { achievements: [{ internal_name: 'A', groupid }], groups },
+  })
+
+  it('marks a set as DLC only when Steam ties it to a DLC', () => {
+    const groups = [{ groupid: 1, localized_name: 'Home Invasion DLC', dlcappid: 0 }]
+
+    expect(parseAchievementSets(reply(groups))?.[0]).toMatchObject({ dlc: false })
+  })
+
+  it('returns no sets for a game with only a base game', () => {
+    expect(parseAchievementSets(reply([{ groupid: 0, localized_name: '' }], 0))).toEqual([])
+  })
+
+  it('returns null when the reply says nothing about sets', () => {
+    expect(parseAchievementSets({ response: {} })).toBeNull()
+  })
+
+  it('leaves out empty sets, names unnamed ones, and follows the order Steam gives', () => {
+    const json = {
+      response: {
+        achievements: [
+          { internal_name: 'A', groupid: 1 },
+          { internal_name: 'B', groupid: 2 },
+        ],
+        groups: [
+          { groupid: 1, localized_name: ' ', order: 2 },
+          { groupid: 2, localized_name: 'Second', order: 1 },
+          { groupid: 3, localized_name: 'Empty', order: 0 },
+        ],
+      },
+    }
+
+    expect(parseAchievementSets(json)?.map((set) => set.name)).toEqual(['Second', 'Set 1'])
+  })
+
+  it('reports an unexpected reply as a parse error', () => {
+    expect(() => parseAchievementSets({ response: { groups: 'none' } })).toThrow(ProviderError)
+  })
+})
+
+describe('achievement icons', () => {
+  const icons = (icon: string, icongray: string) => {
+    const schema = [{ name: 'A', displayName: 'A', hidden: 0 as const, icon, icongray }]
+    const [achievement] = toGameAchievements(schema, [], new Map()).achievements
+    return [achievement?.iconUrl, achievement?.iconLockedUrl]
+  }
+
+  it('reads them from the server that also has the icons of newer achievements', () => {
+    const old = 'https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/5335510'
+    const current = 'https://shared.akamai.steamstatic.com/community_assets/images/apps/5335510'
+
+    expect(icons(`${old}/a.jpg`, `${old}/b.jpg`)).toEqual([`${current}/a.jpg`, `${current}/b.jpg`])
+  })
+
+  it('leaves any other address alone, and a missing icon empty', () => {
+    expect(icons('https://example.com/a.jpg', '')).toEqual(['https://example.com/a.jpg', null])
   })
 })

@@ -3,11 +3,11 @@ import { useState } from 'react'
 import { SearchBox } from '@/components/SearchBox'
 import { Select } from '@/components/Select'
 import { ToggleGroup } from '@/components/ToggleGroup'
-import { VirtualGrid } from '@/components/VirtualGrid'
 import { useInstalled } from '@/features/launch/useInstalled'
 import type { ReplayTarget } from '@shared/ipc'
+import type { UnreadReason } from '@shared/library'
 import { type Platform, platformName } from '@shared/platform'
-import { AchievementRow } from './AchievementRow'
+import { AchievementSections } from './AchievementSections'
 import {
   ACHIEVEMENT_SORTS,
   applyAchievementView,
@@ -29,6 +29,12 @@ import { useGame } from './useGame'
 
 export function storeLabel(platform: Platform): string {
   return platform === 'xbox' ? 'View on Xbox.com' : `Open in ${platformName(platform)}`
+}
+
+const UNREAD_TEXT: Record<UnreadReason, string> = {
+  pending: 'This game’s achievements haven’t been read yet. They appear after its first sync.',
+  failed: 'This game’s achievements couldn’t be read. The Accounts screen says why.',
+  no_achievements: 'This game has no achievements.',
 }
 
 interface GameDetailProps {
@@ -218,8 +224,7 @@ export function GameDetail({ id, initialEntry, onBack }: GameDetailProps) {
 
         {achievements.length === 0 ? (
           <p role="status" className="text-fg-muted">
-            This game&apos;s achievements haven&apos;t been read yet. They appear after its first
-            sync.
+            {UNREAD_TEXT[entry.unread ?? 'pending']}
           </p>
         ) : shown.length === 0 ? (
           <p role="status" className="text-fg-muted">
@@ -228,17 +233,12 @@ export function GameDetail({ id, initialEntry, onBack }: GameDetailProps) {
               : `No achievements match “${view.query.trim()}”.`}
           </p>
         ) : (
-          <VirtualGrid
-            items={shown}
-            label="Achievements"
-            minColumnWidth={360}
-            maxColumns={2}
-            gap={16}
-            estimateRowHeight={96}
-            getKey={(achievement) => achievement.id}
-            renderItem={(achievement) => (
-              <AchievementRow achievement={achievement} onReplay={replay} />
-            )}
+          <AchievementSections
+            key={entry.platformGameId}
+            achievements={achievements}
+            shown={shown}
+            sets={entry.sets}
+            onReplay={replay}
           />
         )}
       </div>

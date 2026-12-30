@@ -170,6 +170,24 @@ describe('App: onboarding', () => {
     await vi.waitFor(() => expect(window.api.getFeedbackPromptDue).toHaveBeenCalledOnce())
   })
 
+  it('shows release notes after an update, and leaves the feedback prompt for another time', async () => {
+    window.api = fakeApi({
+      getUnseenReleaseNotes: vi
+        .fn()
+        .mockResolvedValue([{ version: '9.9.9', changes: ['Something new'] }]),
+    })
+    render(<App />)
+
+    expect(
+      await screen.findByRole('dialog', { name: 'What’s new in Trophy Locker' }),
+    ).toHaveTextContent('Something new')
+    fireEvent.click(screen.getByRole('button', { name: 'Got it' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(window.api.markReleaseNotesSeen).toHaveBeenCalledOnce()
+    expect(window.api.getFeedbackPromptDue).not.toHaveBeenCalled()
+  })
+
   it('skips onboarding once an account exists, even if it was never completed', async () => {
     window.api = fakeApi({
       getOnboardingCompleted: vi.fn().mockResolvedValue(false),

@@ -3,12 +3,14 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { ProviderError } from '@shared/errors'
 import {
+  hasTrophyGroups,
   gameExternalId,
   parseAccountId,
   parseGameExternalId,
   parseLibrary,
   parseOnlineId,
   parseTrophies,
+  parseTrophyGroups,
 } from './parse'
 
 const NOW = new Date('2026-09-25T17:00:00.000Z')
@@ -267,5 +269,36 @@ describe('parseTrophies', () => {
 
     expect(thrown(() => parseTrophies([{}], user)).kind).toBe('parse')
     expect(thrown(() => parseTrophies(title, [{ trophies: [{ trophyId: 1 }] }])).kind).toBe('parse')
+  })
+})
+
+describe('trophy groups', () => {
+  const title = [fixture('title-trophies-ps5.json')]
+  const baseOnly = [{ trophies: [{ trophyId: 1, trophyGroupId: 'default' }, { trophyId: 2 }] }]
+
+  it('says whether a list has trophies outside the base game', () => {
+    expect(hasTrophyGroups(title)).toBe(true)
+    expect(hasTrophyGroups(baseOnly)).toBe(false)
+  })
+
+  it('reads the groups outside the base game, with their trophies', () => {
+    const groups = parseTrophyGroups(title, fixture('trophy-groups-ps5.json'))
+
+    expect(groups).toHaveLength(1)
+    expect(groups[0]).toMatchObject({ externalId: '001', name: 'New Game +', dlc: false })
+    expect(groups[0]?.achievementExternalIds).toHaveLength(2)
+  })
+
+  it('names a group without a name, and leaves out one without trophies', () => {
+    const trophies = [{ trophies: [{ trophyId: 5, trophyGroupId: '001' }] }]
+    const groups = { trophyGroups: [{ trophyGroupId: '001' }, { trophyGroupId: '002' }] }
+
+    expect(parseTrophyGroups(trophies, groups)).toEqual([
+      { externalId: '001', name: 'Group 001', dlc: false, achievementExternalIds: ['5'] },
+    ])
+  })
+
+  it('reports an unexpected reply as a parse error', () => {
+    expect(() => parseTrophyGroups(title, {})).toThrow(ProviderError)
   })
 })

@@ -63,6 +63,7 @@ import type { EmulatorId, EmulatorProgram, InstalledEntry, PlayResult } from '@s
 import { PLATFORMS } from '@shared/platform'
 import { MINUTES_PER_DAY } from '@shared/quiet-hours'
 import { RARITIES } from '@shared/rarity'
+import type { ReleaseNote } from '@shared/release-notes'
 import type { UpdateState } from '@shared/updates'
 
 export interface IpcHandlers {
@@ -112,6 +113,8 @@ export interface IpcHandlers {
   getFeedbackPromptDue(): boolean
   answerFeedbackPrompt(answer: FeedbackAnswer): void
   sendFeedback(input: FeedbackInput): Promise<FeedbackResult>
+  getUnseenReleaseNotes(): ReleaseNote[]
+  markReleaseNotesSeen(): void
   listLibrary(): LibraryGame[]
   getGame(id: number): GameDetail | null
   mergeGames(input: MergeGamesInput): void
@@ -574,6 +577,16 @@ export function registerIpcHandlers(handlers: IpcHandlers): void {
     return parsed.success
       ? handlers.sendFeedback(parsed.data)
       : Promise.resolve({ ok: false, reason: 'invalid_input' })
+  })
+
+  ipcMain.handle(IPC.getUnseenReleaseNotes, (event) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    return handlers.getUnseenReleaseNotes()
+  })
+
+  ipcMain.handle(IPC.markReleaseNotesSeen, (event) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    handlers.markReleaseNotesSeen()
   })
 
   ipcMain.handle(IPC.setAutoCheck, (event, on: unknown) => {

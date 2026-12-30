@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ScrollParentContext, setScrollTop } from '@/components/scroll-parent'
 import type { Profile } from '@shared/ipc'
 import { NAV_ITEMS, type PageId } from './navigation'
@@ -16,6 +16,7 @@ import { useAccounts } from '@/features/accounts/useAccounts'
 import { Onboarding } from '@/features/onboarding/Onboarding'
 import { UpdateBanner } from '@/features/updates/UpdateBanner'
 import { FeedbackPrompt } from '@/features/feedback/FeedbackPrompt'
+import { ReleaseNotesPrompt } from '@/features/release-notes/ReleaseNotesPrompt'
 
 interface PageContentProps {
   page: PageId
@@ -71,6 +72,8 @@ export function App() {
   const [libraryScrollTop, setLibraryScrollTop] = useState(0)
   const [scrollParent, setScrollParent] = useState<HTMLElement | null>(null)
   const [showOnboarding, setShowOnboarding] = useState<boolean | null>(null)
+  const [nothingNew, setNothingNew] = useState(false)
+  const showNothingNew = useCallback(() => setNothingNew(true), [])
   const decided = useRef(false)
 
   useEffect(() => {
@@ -126,7 +129,7 @@ export function App() {
       />
 
       <UpdateBanner />
-      <FeedbackPrompt />
+      {nothingNew ? <FeedbackPrompt /> : <ReleaseNotesPrompt onNothingNew={showNothingNew} />}
 
       <main className="mx-auto w-[calc(100%-48px)] max-w-348 pt-7 pb-20">
         <ScrollParentContext value={scrollParent}>

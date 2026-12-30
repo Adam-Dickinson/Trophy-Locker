@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, describe, expect, it } from 'vitest'
+import type { ProviderErrorKind } from '@shared/errors'
 import { applyMigrations } from './migrate'
 import { awardPlatinums } from './platinum'
 import type { RemoteGame } from '@shared/models'
@@ -16,6 +17,7 @@ import {
   listConnectedEntries,
   listPlatformGameExternalIds,
   removeMissingAchievements,
+  replaceAchievementSets,
   setAccountStatus,
   setBaselineDone,
   upsertAccount,
@@ -924,6 +926,63 @@ describe('listAccountSummaries sync progress', () => {
     })
   })
 
+  describe('sync problem', () => {
+    const failure = (errorKind?: ProviderErrorKind) => ({
+      cursor: null,
+      lastOkAt: null,
+      lastError: 'failed',
+      errorKind,
+      nextDueAt: null,
+    })
+
+    it('is missing when nothing failed', () => {
+      expect(listAccountSummaries(seedDb())[0]?.syncProblem).toBeUndefined()
+    })
+
+    it('counts the failed games and gives the most common reason', () => {
+      const db = seedDb()
+      upsertSyncState(db, 1, 'game:1', failure('network'))
+      upsertSyncState(db, 1, 'game:2', failure('private_profile'))
+      upsertSyncState(db, 1, 'game:3', failure('private_profile'))
+
+      expect(listAccountSummaries(db)[0]?.syncProblem).toEqual({
+        reason: 'private_profile',
+        failedGames: 3,
+      })
+    })
+
+    it('puts a failed game list first, without counting it as a game', () => {
+      const db = seedDb()
+      upsertSyncState(db, 1, 'library', failure('rate_limited'))
+      expect(listAccountSummaries(db)[0]?.syncProblem).toEqual({
+        reason: 'rate_limited',
+        failedGames: 0,
+      })
+
+      upsertSyncState(db, 1, 'game:1', failure('network'))
+      upsertSyncState(db, 1, 'game:2', failure('network'))
+      expect(listAccountSummaries(db)[0]?.syncProblem).toEqual({
+        reason: 'rate_limited',
+        failedGames: 2,
+      })
+    })
+
+    it.each([['parse' as const], [undefined]])('calls the kind %s other', (kind) => {
+      const db = seedDb()
+      upsertSyncState(db, 1, 'game:1', failure(kind))
+
+      expect(listAccountSummaries(db)[0]?.syncProblem?.reason).toBe('other')
+    })
+
+    it('goes away once the game syncs', () => {
+      const db = seedDb()
+      upsertSyncState(db, 1, 'game:1', failure('network'))
+      upsertSyncState(db, 1, 'game:1', { ...failure(), lastError: null })
+
+      expect(listAccountSummaries(db)[0]?.syncProblem).toBeUndefined()
+    })
+  })
+
   it('asks whether each account is syncing now', () => {
     const db = freshDb()
     const first = upsertAccount(db, { platform: 'steam', externalId: 's', displayName: 'P' })
@@ -953,6 +1012,14 @@ describe('deleteAccountData', () => {
 
     awardPlatinums(db)
     expect(count(db, 'platinum')).toBe(1)
+    const entry = db.prepare('SELECT id FROM platform_game').get() as { id: number }
+    const { external_id } = db.prepare('SELECT external_id FROM achievement').get() as {
+      external_id: string
+    }
+    replaceAchievementSets(db, entry.id, [
+      { externalId: '1', name: 'DLC', dlc: true, achievementExternalIds: [external_id] },
+    ])
+    expect(count(db, 'achievement_set')).toBe(1)
 
     deleteAccountData(db, account.id)
 
@@ -960,6 +1027,7 @@ describe('deleteAccountData', () => {
       'account',
       'platform_game',
       'achievement',
+      'achievement_set',
       'unlock',
       'sync_state',
       'platinum',
@@ -1002,5 +1070,68 @@ describe('listConnectedEntries', () => {
     expect(listConnectedEntries(db, gameId)).toEqual([
       { accountId: steam.id, externalId: 'steam-game' },
     ])
+  })
+})
+
+describe('replaceAchievementSets', () => {
+  let db: DatabaseSync
+  beforeEach(() => {
+    db = seedDb()
+    db.exec('PRAGMA foreign_keys = ON')
+    db.exec(`
+      INSERT INTO achievement (platform_game_id, external_id, name)
+      VALUES (1, 'a1', 'One'), (1, 'a2', 'Two'), (1, 'a3', 'Three')
+    `)
+  })
+
+  const set = (externalId: string, name: string, achievementExternalIds: string[]) => ({
+    externalId,
+    name,
+    dlc: false,
+    achievementExternalIds,
+  })
+  const assigned = () =>
+    db
+      .prepare(
+        `SELECT a.external_id AS achievement, s.name AS name FROM achievement a
+         LEFT JOIN achievement_set s ON s.id = a.set_id ORDER BY a.external_id`,
+      )
+      .all()
+      .map((row) => [row['achievement'], row['name']])
+  const setId = (externalId: string) =>
+    db.prepare('SELECT id FROM achievement_set WHERE external_id = ?').get(externalId)?.['id']
+
+  it('puts achievements in their sets and leaves the others in the base game', () => {
+    replaceAchievementSets(db, 1, [set('1', 'First', ['a2']), set('2', 'Second', ['a3'])])
+
+    expect(assigned()).toEqual([
+      ['a1', null],
+      ['a2', 'First'],
+      ['a3', 'Second'],
+    ])
+  })
+
+  it('renames, moves and removes sets, keeping the id of a set that stays', () => {
+    replaceAchievementSets(db, 1, [set('1', 'First', ['a2']), set('2', 'Second', ['a3'])])
+    const id = setId('1')
+
+    replaceAchievementSets(db, 1, [set('1', 'Renamed', ['a1'])])
+
+    expect(setId('1')).toBe(id)
+    expect(setId('2')).toBeUndefined()
+    expect(assigned()).toEqual([
+      ['a1', 'Renamed'],
+      ['a2', null],
+      ['a3', null],
+    ])
+  })
+
+  it('removes every set when the game has none any more', () => {
+    replaceAchievementSets(db, 1, [set('1', 'First', ['a2'])])
+
+    replaceAchievementSets(db, 1, [])
+
+    expect(assigned().every(([, name]) => name === null)).toBe(true)
+    expect(setId('1')).toBeUndefined()
   })
 })

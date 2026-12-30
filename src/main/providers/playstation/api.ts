@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ProviderError } from '@shared/errors'
 import type { Secret } from '@shared/secret'
-import { retryAfterMs } from '../http'
+import { retryAfterMs, withTimeout } from '../http'
 import type { TrophySet } from './parse'
 
 const TROPHY_URL = 'https://m.np.playstation.com/api/trophy/v1'
@@ -50,6 +50,15 @@ export function fetchTitleTrophies(
   return psnPages(`${TROPHY_URL}/npCommunicationIds/${trophiesPath(set)}`, token, signal)
 }
 
+export function fetchTrophyGroups(
+  set: TrophySet,
+  token: Secret,
+  signal?: AbortSignal,
+): Promise<unknown> {
+  const path = `${encodeURIComponent(set.id)}/trophyGroups?npServiceName=${encodeURIComponent(set.service)}`
+  return psnGet(`${TROPHY_URL}/npCommunicationIds/${path}`, token, signal)
+}
+
 export function fetchEarnedTrophies(
   set: TrophySet,
   token: Secret,
@@ -63,7 +72,7 @@ export async function psnFetch(url: string, init: PsnFetchInit): Promise<PsnRepl
   let response: Response
   let text: string
   try {
-    response = await fetch(url, init)
+    response = await fetch(url, { ...init, signal: withTimeout(init.signal) })
     text = await response.text()
   } catch (error) {
     if (init.signal?.aborted) throw error

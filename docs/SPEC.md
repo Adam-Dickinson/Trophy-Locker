@@ -60,6 +60,8 @@ Priority: **P0** = MVP, **P1** = v1.0, **P2** = later.
 | F-42 | Single instance enforcement | P0 |
 | F-43 | Notify-only update from GitHub Releases: download on request, verified against the SHA-512 in `latest.yml` (no publisher signature in v1; signing is a later item) | P1 |
 | F-44 | Running-game detection via process list | P1 |
+| F-45 | Achievement sets: Game detail splits a game's achievements into the base game and the sets its platform defines (Steam Achievement Sets, PlayStation trophy groups), each with its own count. A game is completed, and earns the app-awarded Platinum, once its base game is; DLC sets are also left out of its percentage ([ADR-0022](adr/0022-achievement-sets.md)) | P2 |
+| F-46 | Release notes: a "What's new" pop-up once after an update, with every version since the last one seen; never on a fresh install; reopened from Settings under Updates. The notes ship inside the app, so nothing is requested | P2 |
 
 ## 2. Non-functional requirements
 
@@ -136,6 +138,16 @@ CREATE TABLE artwork (                   -- SteamGridDB lookups by cleaned title
 );
 -- 0005 clears Steam cover_url values on the old /steam/apps/<appid>/header.jpg path (dead for newer games).
 
+CREATE TABLE achievement_set (           -- a platform's sets outside the base game (0010)
+  id               INTEGER PRIMARY KEY,
+  platform_game_id INTEGER NOT NULL REFERENCES platform_game(id),
+  external_id      TEXT NOT NULL,        -- Steam groupid, PlayStation trophyGroupId
+  name             TEXT NOT NULL,
+  dlc              INTEGER NOT NULL DEFAULT 0,  -- 1 = tied to a DLC: counted apart
+  position         INTEGER NOT NULL,
+  UNIQUE (platform_game_id, external_id)
+);
+
 CREATE TABLE achievement (
   id               INTEGER PRIMARY KEY,
   platform_game_id INTEGER NOT NULL REFERENCES platform_game(id),
@@ -148,6 +160,7 @@ CREATE TABLE achievement (
   points           INTEGER,             -- gamerscore / RA points / null
   tier             TEXT,                -- trophy grade (bronze..platinum) or null
   global_percent   REAL,                -- rarity 0-100 if known
+  set_id           INTEGER REFERENCES achievement_set(id),  -- NULL = the base game (0010)
   UNIQUE (platform_game_id, external_id)
 );
 
@@ -168,6 +181,7 @@ CREATE TABLE sync_state (
   last_ok_at   TEXT,
   last_error   TEXT,
   next_due_at  TEXT,
+  error_kind   TEXT,                    -- ProviderErrorKind of last_error (0011)
   PRIMARY KEY (account_id, scope)
 );
 
@@ -254,18 +268,20 @@ Unlocks are keyed by `(achievement_id)` (unique), so retries and duplicate watch
 | Success | `last_ok_at` = now, `last_error` cleared | normal interval (5 min, §7 `sync.intervalSec`), or the idle interval (6 h) for a game not played lately; backoff reset |
 | `ProviderError` that is retryable (`network`, `rate_limited`) | `last_error` set | exponential backoff, 30 s doubling to 30 min, or the platform's `retryAfterMs` if longer, plus up to 20% random jitter so failed games don't all retry at once |
 | `ProviderError('auth_expired')` | `last_error` set; `account.status` = `needs_reauth` | none: the account's loop stops until it is reconnected |
+| `ProviderError('private_profile')` | `last_error` set | 1 hour, so a large private library stays within the platform's daily limit; Resync tries at once |
 | Any other error (`parse`, `unsupported`, a bug) | `last_error` set | normal interval |
 | Cancelled by `stop()` | unchanged | none |
 
-On a failure `last_ok_at` and `cursor` keep their previous values. Backoff attempt counts live in memory only, so a restart starts them again.
+On a failure `error_kind` holds the `ProviderError` kind (`other` for anything else), and `last_ok_at` and `cursor` keep their previous values. Each failure is logged as a warning once per run, and again only after a success or when its message changes. Every provider request gives up after 30 s and counts as a `network` error. Backoff attempt counts live in memory only, so a restart starts them again.
 
 - **Watches (M2).** `start()` and `startAccount()` also start the provider's optional `watch()` for each connected account; `stop()` and an expired login stop it. A watch only reports "this game may have changed"; `syncGameNow(accountId, gameId)` then syncs that game at once, outside the loop, with the same pass, outcomes and baseline rule. It skips a game that is backing off after an error. A game not in the library yet (bought or first launched since the last look) triggers one library look first, unless the library is backing off; if the look doesn't list it either, it is not looked for again until the next regular library look. Reports that arrive while that game is syncing lead to exactly one more sync. Steam's watch reports a changed stats file and, every 30 s, the game Steam is running (F-12; PROVIDERS.md, Steam).
 - **Platinums (F-35).** `isPlatinumAchievement` (`store/platinum.ts`) says whether an achievement is its game's platinum: the platform's `platinum` tier, or, with no tier, a description of at most 90 characters saying "all"/"every" then up to four filler or game-title words then "achievements"/"trophies" (the full rule is in the design). It is applied wherever achievements are read, so nothing about it is stored. After storing a pass's unlocks, `awardPlatinum` adds a `platinum` row for an entry whose achievements are all unlocked and none of which is a platinum; the pass then appends a stand-in `UnlockEvent` (`externalId` `trophy-locker:platinum`, name "Platinum", tier `platinum`) only if it announced at least one unlock, so a first sync stays silent. At startup `awardPlatinums` awards every qualifying entry silently. The row stays if DLC later adds achievements; disconnecting and removing an account's games deletes its rows.
+- **Achievement sets (F-45, [ADR-0022](adr/0022-achievement-sets.md)).** `fetchGame` may return `sets`: the sets outside the base game, with the ids of their achievements. `[]` means the game has none; leaving `sets` out means they could not be read, and the stored ones stay. A game's `unlocked` and `total` leave DLC sets out, `dlc` holds their count and `base` the base game's (null without other sets); library-wide totals add everything. `isCompleted` (`shared/library.ts`) looks at `base` when there is one.
 - **Unlock timing.** Each `UnlockEvent` carries the platform's `unlockedAt` next to `detectedAt`, and `main/index.ts` logs both for every unlock (`unlock-timing.ts`).
 
 - **Manual syncs (F-14).** `syncAccountNow(accountId)` runs a round at once in which the library is read and every game is synced, ignoring the idle interval and any backoff; asked during a round, it runs exactly one more round straight after. `syncAllNow()` does that for every connected account, and `syncGameNow(accountId, gameId, true)` syncs one game past its backoff. Afterwards games go back to their normal pace.
 - **Stopping one account.** Each account has its own abort signal. `stopAccount(accountId)` (used by Disconnect) aborts its in-flight calls, cancels its timer and stops its watch; `startAccount` gives it a fresh signal when it is connected again. A loop also stops by itself once its account is no longer `connected`.
-- **Progress (F-10).** `isSyncing(accountId)` says whether a round is running, and `onSyncingChanged` fires when one starts or ends. An `AccountSummary` carries `checkedGames` (games with a `sync_state` row, so read at least once, successfully or not) and `lastSyncAt` (the latest `last_ok_at` of any scope).
+- **Progress (F-10).** `isSyncing(accountId)` says whether a round is running, and `onSyncingChanged` fires when one starts or ends. An `AccountSummary` carries `checkedGames` (games with a `sync_state` row, so read at least once, successfully or not) and `lastSyncAt` (the latest `last_ok_at` of any scope), and `syncProblem` when a scope's last attempt failed: the number of failed games and the reason (`private_profile`, `rate_limited`, `network`, `other`; a failed game list first, then the most common). A game with nothing read carries `unread`: `pending`, `failed` or `no_achievements`.
 
 **Not built yet:** fast polling for platforms other than Steam (F-12). `UnlockEvent`s go to the notification service (`main/notifications.ts`, see ARCHITECTURE §3).
 
@@ -323,6 +339,8 @@ The UI has no Node.js access. It calls the main process through `window.api`, wh
 | `getStreamOverlayStatus()` | `stream:get-status` | The stream overlay server's `StreamOverlayStatus`: `state` (`off`, `running` or `error`), the Browser Source `url` while running, and a plain `message` on error (such as the port being in use). Fires `onStreamOverlayStatusChanged` (`stream:status-changed`) whenever it changes |
 | `sendTestStreamToast()` | `stream:send-test` | Queues the next sample toast on the stream overlay only |
 | `replayUnlock(target)` | `notifications:replay-unlock` | Shows an earned unlock's toast again (F-28). `target` is `{ kind: 'achievement', achievementId }` or `{ kind: 'platinum', platformGameId }` (the app-awarded Platinum), checked with zod. The main process rebuilds the toast from the database, so the page cannot make one up, and queues it like a test toast: on the desktop overlay (or a Windows notification in exclusive full-screen) whether or not notifications are paused, ignoring the rarity and platform filters and quiet hours, and on the stream overlay when that is on. A locked achievement, an unearned Platinum or an unknown id does nothing |
+| `getUnseenReleaseNotes()` | `release-notes:get-unseen` | The notes of every version after the last one seen, up to the running one (F-46) |
+| `markReleaseNotesSeen()` | `release-notes:mark-seen` | Stores the running version as seen |
 | `listDisplays()` | `overlay:list-displays` | Every connected display as a `DisplayInfo` (`id`, a label such as "Display 1 (2560×1440)", `primary`), for the corner/monitor picker |
 | `exportData()` | `data:export` | Opens a save dialog in the main process and writes one JSON file of the user's data (no secrets, no external ids). The UI sends nothing, so it cannot choose the path. Answers an `ExportResult`: `{ kind: 'saved', path, games, achievements }`, `{ kind: 'cancelled' }`, or `{ kind: 'failed', message }`; it never rejects |
 | `getLogSettings()` | `logs:get-settings` | `LogSettings`: `{ level, available }`, the saved logging level (`info` when none or an unknown value is stored) and whether the logger can currently write to its folder (`available` goes false after a failed write and true again after the next good one) |

@@ -104,7 +104,7 @@ describe('eaGraphql', () => {
     fetchMock.mockRejectedValue(new DOMException('aborted', 'AbortError'))
 
     await expect(eaGraphql('q', TOKEN, controller.signal)).rejects.toThrow('aborted')
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true)
   })
 })
 

@@ -5,6 +5,7 @@ import { applyMigrations } from './migrate'
 import {
   readEmulatorProgram,
   readFeedbackAskAt,
+  readSeenReleaseNotes,
   readLogLevel,
   readNotificationSettings,
   readOnboardingCompleted,
@@ -12,6 +13,7 @@ import {
   readProfileName,
   saveEmulatorProgram,
   saveFeedbackAskAt,
+  saveSeenReleaseNotes,
   saveLogLevel,
   saveOnboardingCompleted,
   saveUpdateSettings,
@@ -433,6 +435,18 @@ describe('emulator program setting', () => {
     db.prepare('INSERT INTO setting (key, value) VALUES (?, ?)').run('emulator.rpcs3.exe', '{nope')
 
     expect(readEmulatorProgram(db, 'rpcs3')).toBeNull()
+  })
+})
+
+describe('seen release notes', () => {
+  it('is null until a version is saved', () => {
+    const db = new DatabaseSync(':memory:')
+    applyMigrations(db)
+    expect(readSeenReleaseNotes(db)).toBeNull()
+
+    saveSeenReleaseNotes(db, '1.6.0')
+
+    expect(readSeenReleaseNotes(db)).toBe('1.6.0')
   })
 })
 

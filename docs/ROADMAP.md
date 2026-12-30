@@ -138,6 +138,18 @@ Not in v1 ([ADR-0006](adr/0006-v1-provider-scope.md); shadPS4 and RPCS3 moved in
 
 - [x] "Enjoying Trophy Locker?" popup a week after the first run (Maybe later asks again in 30 days; Don't ask again or a sent message stops it), plus **Send feedback** in Settings. Messages go to the owner's email through Web3Forms with the app and Windows versions; sending checked from Electron on 12 December 2026
 
+## Sync problems and release notes
+
+- [x] A game that fails to sync no longer says "Syncing…" forever: cards, Game detail and the Accounts card say what happened, failures are logged, and provider requests time out after 30 s (from user feedback on 1.5.0)
+- [ ] Capture Steam's real reply for a private profile (the text `Profile is not public` is not verified)
+- [x] "What's new" pop-up after an update, reopened from Settings (F-46)
+
+## Achievement sets ([ADR-0022](adr/0022-achievement-sets.md))
+
+- [x] Base game and DLC/update sets on Game detail for Steam and PlayStation; a game is completed, with its app-awarded Platinum, once its base game is; completed sets start closed
+- [ ] Check with a live sync of a Steam game and a PlayStation game that have sets
+- [ ] Maybe: archived Steam achievements, once a game with one is found
+
 ## Risks
 
 | Risk | Impact | Mitigation |

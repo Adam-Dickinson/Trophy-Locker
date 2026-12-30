@@ -10,7 +10,7 @@ Guidance for Claude Code in this repo.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): code areas, data flow, folder structure
 - [docs/PROVIDERS.md](docs/PROVIDERS.md): per-platform notes (endpoints there **unverified**)
 - [docs/PROJECT-MAP.md](docs/PROJECT-MAP.md): every folder/file, how they connect, where to work per change
-- [docs/adr/](docs/adr/): decisions made. 0003 stack; 0004 zod for provider replies; 0005 library scope, baseline cutoff, tiered polling; 0006 v1 provider scope/order; 0007 refreshing credentials; 0008 Epic/Ubisoft/EA before PlayStation; 0009 Ubisoft sign-in window; 0010 EA sign-in window; 0011 Steam family library; 0012 PlayStation sign-in + `npsso`; 0013 SteamGridDB artwork with user's key; 0014 virtualized lists, Library filtered in UI; 0015 shadPS4 + RPCS3 in v1; 0016 release and updates; 0017 launching installed games; 0018 stream overlay for OBS; 0019 exclusive full-screen detection with koffi; 0020 overlay kept in full-screen, Windows notification opt-in; 0021 in-app feedback through Web3Forms. Don't relitigate without new ADR.
+- [docs/adr/](docs/adr/): decisions made. 0003 stack; 0004 zod for provider replies; 0005 library scope, baseline cutoff, tiered polling; 0006 v1 provider scope/order; 0007 refreshing credentials; 0008 Epic/Ubisoft/EA before PlayStation; 0009 Ubisoft sign-in window; 0010 EA sign-in window; 0011 Steam family library; 0012 PlayStation sign-in + `npsso`; 0013 SteamGridDB artwork with user's key; 0014 virtualized lists, Library filtered in UI; 0015 shadPS4 + RPCS3 in v1; 0016 release and updates; 0017 launching installed games; 0018 stream overlay for OBS; 0019 exclusive full-screen detection with koffi; 0020 overlay kept in full-screen, Windows notification opt-in; 0021 in-app feedback through Web3Forms; 0022 achievement sets, completion by the base game. Don't relitigate without new ADR.
 
 Owner is **new to React**: write clear, idiomatic UI code; explain non-obvious React concepts in replies.
 
@@ -41,9 +41,11 @@ Electron binary missing (`Error: Electron uninstall`): run `npx install-electron
 
 **Shell with `ELECTRON_RUN_AS_NODE` set (VS Code extension host, so Claude Code's shell) makes Electron act as plain Node**: app fails with `Cannot read properties of undefined (reading 'requestSingleInstanceLock')`. Unset first (`env -u ELECTRON_RUN_AS_NODE ...` in bash, `Remove-Item Env:ELECTRON_RUN_AS_NODE` in PowerShell).
 
+**Git Bash: never `cd /e/Repos/...` before running Vitest.** Every test file then fails with `Vitest failed to find the runner` and `no tests`. Use `cd "E:/Repos/Achievement-Tracker"` or PowerShell.
+
 ## Status
 
-Scaffold real and verified (lint, typecheck, 2747 tests plus 4 opt-in large-library tests, production build, scripted run of built app, idle measurement of the packaged app). Built: sync engine (Scheduler, tiered polling, baseline cutoff, `safeStorage` secrets); providers Steam (near-real-time via stats file), Xbox, Epic, Ubisoft, EA, PlayStation, shadPS4, all connectable from Accounts screen; RPCS3 built and connectable (Accounts and onboarding), its earned-trophy state and time format unverified until a trophy is earned in RPCS3, other emulator providers stubs. Also: cross-platform game linking, platinum for every game (F-35), notification service + overlay toasts with live settings, stream overlay for OBS (ADR-0018: the same toasts as a localhost Browser Source page over Server-Sent Events, off by default; checked in OBS during a real stream), Afterglow UI (nav, Dashboard, Library, Game detail, Activity, Accounts, Settings, onboarding, empty states), SteamGridDB artwork (ADR-0013), redacted rolling logs with a Logs viewer and a Start with Windows switch in Settings, accessibility pass, NSIS installer (per user, unsigned) with a tag-triggered release workflow and notify-only updates (ADR-0016), launch module (`src/main/launch`, ADR-0017: Steam, Xbox and RPCS3 installs found and games started through the launcher, Windows app activation (Xbox) or the emulator, an Emulator program row on Accounts, Play on Game detail, Installed filter in the Library; Steam and RPCS3 launches checked by hand, Xbox launch not yet; shadPS4 launching deferred), RPCS3 cover art from `ICON0.PNG` via the `trophy-art://` protocol, version 1.0.0 measured against N-01..N-07 (`docs/PERFORMANCE.md`). Exclusive full-screen detection (ADR-0019: Windows' `SHQueryUserNotificationState` through koffi, checked when a toast is due) with an opt-in Windows notification (ADR-0020: off by default, because Windows hid its pop-ups in real games while the overlay showed), and quiet hours: backend and settings built, Settings card not yet. Replay of an earned unlock's pop-up from Game detail (F-28), on the desktop and the stream overlay. In-app feedback (ADR-0021): an "Enjoying Trophy Locker?" popup a week after the first run and a Send feedback button in Settings, sent to the owner's email through Web3Forms via `net.fetch`. Per-feature detail: `docs/PROJECT-MAP.md`, `docs/ROADMAP.md`. Design targets: Superdesign canvas (link in `docs/design/README.md`), snapshots in `docs/design/mockups/`; tokens in `src/renderer/src/styles/index.css`.
+Scaffold real and verified (lint, typecheck, 2857 tests plus 4 opt-in large-library tests, production build, scripted run of built app, idle measurement of the packaged app). Built: sync engine (Scheduler, tiered polling, baseline cutoff, `safeStorage` secrets); providers Steam (near-real-time via stats file), Xbox, Epic, Ubisoft, EA, PlayStation, shadPS4, all connectable from Accounts screen; RPCS3 built and connectable (Accounts and onboarding), its earned-trophy state and time format unverified until a trophy is earned in RPCS3, other emulator providers stubs. Also: cross-platform game linking, platinum for every game (F-35), notification service + overlay toasts with live settings, stream overlay for OBS (ADR-0018: the same toasts as a localhost Browser Source page over Server-Sent Events, off by default; checked in OBS during a real stream), Afterglow UI (nav, Dashboard, Library, Game detail, Activity, Accounts, Settings, onboarding, empty states), SteamGridDB artwork (ADR-0013), redacted rolling logs with a Logs viewer and a Start with Windows switch in Settings, accessibility pass, NSIS installer (per user, unsigned) with a tag-triggered release workflow and notify-only updates (ADR-0016), launch module (`src/main/launch`, ADR-0017: Steam, Xbox and RPCS3 installs found and games started through the launcher, Windows app activation (Xbox) or the emulator, an Emulator program row on Accounts, Play on Game detail, Installed filter in the Library; Steam and RPCS3 launches checked by hand, Xbox launch not yet; shadPS4 launching deferred), RPCS3 cover art from `ICON0.PNG` via the `trophy-art://` protocol, version 1.0.0 measured against N-01..N-07 (`docs/PERFORMANCE.md`). Exclusive full-screen detection (ADR-0019: Windows' `SHQueryUserNotificationState` through koffi, checked when a toast is due) with an opt-in Windows notification (ADR-0020: off by default, because Windows hid its pop-ups in real games while the overlay showed), and quiet hours: backend and settings built, Settings card not yet. Replay of an earned unlock's pop-up from Game detail (F-28), on the desktop and the stream overlay. Achievement sets (ADR-0022: Steam sets and PlayStation trophy groups as sections on Game detail, a game completed once its base game is, DLC counted apart; live sync not yet checked). In-app feedback (ADR-0021): an "Enjoying Trophy Locker?" popup a week after the first run and a Send feedback button in Settings, sent to the owner's email through Web3Forms via `net.fetch`. Sync failures are explained on cards and Accounts, and a "What's new" pop-up shows release notes after an update (`src/shared/release-notes.ts`: add an entry for every release, a test enforces it). Per-feature detail: `docs/PROJECT-MAP.md`, `docs/ROADMAP.md`. Design targets: Superdesign canvas (link in `docs/design/README.md`), snapshots in `docs/design/mockups/`; tokens in `src/renderer/src/styles/index.css`.
 
 ## Rules
 
@@ -94,6 +96,63 @@ Sync docs with the commit. Read change (`git show`, or `git diff <base>..HEAD`),
 - **Status** section and counts in this file (tests, providers).
 - Code comments the change made wrong.
 - Docs and comments only, never behaviour. Leave edits uncommitted; list what changed and any doubts.
+
+## Solving complex problems
+
+Work in this order. Each step names where to look in this codebase.
+
+1. **Find the layer before reading code.** Symptom to starting point:
+   - Toast missing, doubled, or a flood after connecting: `sync/sync-pass.ts` (baseline cutoff), then `notifications.ts` (pause, quiet hours, rarity and platform filters, dedupe key), then `fullscreen.ts` (delivery choice), then `overlay-service.ts`.
+   - Account stuck on "syncing" or never syncing: `Scheduler.#runLoop` in `sync/scheduler.ts`, and that account's `sync_state` rows (`last_error`, `next_due_at`).
+   - Wrong counts, or a game shown twice: the `ENTRIES` aggregate and `rank` in `store/library-store.ts`, then `store/game-links.ts`.
+   - Screen not refreshing: `IPC.dataChanged` (coalesced to 1 s in `main/index.ts`), then the `version` bump in the screen's `use*` hook.
+   - Sign-in fails: the window's rule in `navigation.ts`, the cookie domain, then the provider's `auth.ts`.
+2. **Reproduce in a failing test at the narrowest seam before changing code.** Parser: a fixture. Store: an in-memory database with the real migrations. `Scheduler`: a fake provider, injected `now` and `random`, fake timers. Component: `src/renderer/src/test/fake-api.ts`. If none of these can reproduce it, the fault is in the wiring (`main/index.ts`), which has no tests: run the built app.
+3. **Unknown endpoint or file format (rule 10).** Capture a real reply into `tests/fixtures/_raw/`, sanitize it into a fixture, write the zod schema from the capture, then record what was verified in PROVIDERS.md. Never write a parser from memory of an API.
+4. **Scheduler changes keep these invariants.** One round per account at a time (`#inRound`). After every `await`, check `signal.aborted` before writing. Never `await` between `BEGIN` and `COMMIT`: all accounts share one `DatabaseSync` connection, so another account's loop would write into the open transaction. Every failure path writes `sync_state` and returns a next due time or `'stop'`. The baseline rule (rule 2) holds on a game's first sync.
+5. **Slow screen or slow start.** `node:sqlite` is synchronous on the main thread, so a slow query freezes the tray, the toasts and every IPC call. Measure first (`TL_LARGE=1`, method in `docs/PERFORMANCE.md`). Then, in this order: fix the query or add an index; refetch less often (narrower change events); cache; only then a worker thread, which needs an ADR.
+6. **A feature that crosses processes.** Build in dependency order and let the type checker point at the next step: `shared/ipc.ts` (channel, types, `TrophyLockerApi`), `main/ipc.ts` (sender check, zod schema, `IpcHandlers`), the wiring in `main/index.ts`, `preload/index.ts`, `fake-api.ts`, the hook, the component.
+7. **Schema change.** Use the `db-migration` skill, and also update `store/export-store.ts` and the large-library test when the read paths change.
+8. **Two workable designs with different trade-offs.** Write the ADR (`write-adr` skill) before the code, not after.
+
+## Audit: open findings (14 November 2026)
+
+Whole-repo audit at version 1.4.2. At the audit, format, lint, typecheck and build were clean and 2661 tests passed (4 skipped). These are findings, not decisions: fix one when working in its area and delete its line when done. Anything architectural still needs an ADR.
+
+**Reliability**
+
+- **Startup failure is silent.** `void start()` in `main/index.ts` has no catch, and `logging/capture.ts` only hooks `uncaughtExceptionMonitor`, not `unhandledRejection`. A corrupt database, a failed migration or an unreadable `secrets.json` can leave a process with no tray and no message. Fix: `start().catch(...)` that logs, shows `dialog.showErrorBox` (as `dataFolderReady` already does) and exits; also log `unhandledRejection`.
+- **Quit drops work.** `before-quit` runs `void logger.flush()`, so the last log lines can be lost, and the database is never closed. Fix: hold the quit until the flush resolves, then `db.close()`.
+- **No backup before a migration.** `store/migrate.ts` rolls back a migration that throws, but a migration that runs and is wrong still destroys data. Fix: `VACUUM INTO` a dated copy whenever a migration is pending; keep the last two.
+- `Scheduler.stopAccount` leaves the account's `#attempts` and `#urgent` entries behind.
+
+**Performance**
+
+- **Refetch storm during a sync.** `Scheduler.#syncGame` calls `onDataChanged` after every game, changed or not; `onSyncingChanged` sends the same event; every data hook refetches on it. Library also mounts `useDashboardStats`, so a large library pays `listLibraryGames` plus `getDashboardStats` (76 ms and 267 ms at 5,000 games) on the main thread up to once a second. Fix: have `runSyncPass` report whether rows changed, send "syncing changed" as its own cheap event, and give `dataChanged` a scope.
+- **Cold start is not measured with data.** `relinkGames` and `awardPlatinums` run for every game before the tray exists (several queries per game; `awardPlatinums` outside a transaction). N-06 (2.87 s against 3 s) was measured at 1.0.0 on an empty database. Fix: re-measure with a seeded library; run both after the tray is up, or only after a version or schema change.
+- **Indexes.** `idx_pgame_game` (0001) and `platform_game_game_id` (0003) are the same index. `idx_unlock_detected` serves no query, while Activity and the Dashboard sort on `unlock.unlocked_at` with no index. One new migration fixes all three.
+- Per-game queries in a round: `syncDueGames` calls `getSyncState` once per game, `#isListed` loads every external id to test one, and `store/` prepares each statement again on every call. Low priority.
+
+**Structure**
+
+- **`main/index.ts`.** `start()` is about 520 lines. `mainWindow && !mainWindow.isDestroyed()` appears 13 times, the open or save dialog pattern 3 times, `fileExists` twice, the RPCS3 folder listing twice. Extract `sendToMain(channel, payload)`, one dialog helper, and one function per area (notifications, sign-in, launch, updates).
+- **`main/ipc.ts`.** 65 handlers repeat the sender check by hand. A `handle(channel, schema, fn)` wrapper makes the check impossible to forget and removes a few hundred lines. Invalid input is handled three ways (typed failure, silent default, silent ignore): choose one per kind and log the silent ones.
+- **Provider HTTP.** `xboxFetch`, `ubisoftFetch` and the EA, Epic, PlayStation and Steam equivalents are the same function (network error, 429, 5xx, JSON). Move it to `providers/http.ts` (which already has `withTimeout`) with a cap on reply size (rule 6 caps local files only).
+- **Transactions.** `inTransaction` exists but is private to `store/game-links.ts`; `BEGIN` and `COMMIT` are written by hand in `sync-store.ts` and `migrate.ts`, and in `sync/scheduler.ts` and `sync/sync-pass.ts`, which breaks rule 8. Export the helper and move the two sync transactions into store functions.
+- `main/accounts.ts` has six `connect*` functions with six near-identical `*AccountsDeps` interfaces.
+
+**Renderer** (the owner writes this code: explain the change, don't only patch it)
+
+- **No error boundary.** An error while rendering blanks the window. Add one around `<main>` in `app/App.tsx` with a reload button.
+- **Data hooks ignore a rejected read.** `useLibrary`, `useDashboardStats`, `useGame`, `useAccounts` and `useActivity` leave "Loading..." up forever if the call fails; only `useInstalled` handles it. All six are one pattern: write one `useApiQuery(fetch, deps)` that returns `{ data, error, reload }`.
+
+**Tooling and tests**
+
+- **ESLint is not type-aware** (`tseslint.configs.recommended`), so `no-floating-promises`, `no-misused-promises` and `switch-exhaustiveness-check` are off in a codebase built on `void promise` and union switches. Move to `recommendedTypeChecked`. Add `eslint-plugin-jsx-a11y` to hold the accessibility pass in place.
+- **No coverage figures** (`vitest --coverage` is not set up), and the wiring in `main/index.ts` has no test. Add a smoke test that starts the built app with a temporary `--user-data-dir` and waits for `Ready in the tray` (as `scripts/measure-idle.ps1` does), and run it in CI.
+- **CI has no dependency checks.** `npm audit` on 14 November 2026 reported 22 advisories (5 high: electron, vite, zod, undici, source-map-js), most with a fix that is not a breaking change. Add Dependabot (npm and actions) and `npm audit --omit=dev` to CI.
+- `tests/fixtures/steamgriddb/grids-death-stranding.json` holds a real SteamGridDB uploader name and SteamID64 in a notes field (rule 7).
+- Comments left in code against the style rule: `src/main/windows.ts` (2), `src/shared/errors.ts` (4), and one cut-off line in `vitest.config.ts`.
 
 ## graphify
 

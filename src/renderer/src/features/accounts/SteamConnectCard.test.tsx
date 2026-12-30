@@ -44,6 +44,12 @@ function card(): HTMLElement {
   return screen.getByRole('region', { name: 'Connect Steam' })
 }
 
+it('says the Steam profile should be public', () => {
+  render(<SteamConnectCard onConnected={onConnected} />)
+
+  expect(card()).toHaveTextContent('Your Steam profile should be public')
+})
+
 function optIn(): HTMLElement {
   return screen.getByRole('checkbox', { name: /unofficial/ })
 }

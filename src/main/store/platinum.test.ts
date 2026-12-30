@@ -13,6 +13,7 @@ import {
   addPlatformGames,
   getPlatformGameByExternalId,
   insertNewUnlocks,
+  replaceAchievementSets,
   upsertAccount,
   upsertAchievements,
 } from './sync-store'
@@ -94,6 +95,12 @@ describe('isPlatinumAchievement', () => {
 })
 
 describe('appPlatinumAchievement', () => {
+  it('names the base game when the game has other sets', () => {
+    expect(appPlatinumAchievement('Portal', true).description).toBe(
+      'Every base game achievement in Portal',
+    )
+  })
+
   it("is a platinum stand-in for the game's app-awarded Platinum", () => {
     expect(appPlatinumAchievement('Portal')).toEqual({
       externalId: APP_PLATINUM_ID,
@@ -176,7 +183,7 @@ describe('awarding', () => {
       ],
     )
 
-    expect(awardPlatinum(db, id, DETECTED)).toEqual({ earnedAt: LATE })
+    expect(awardPlatinum(db, id, DETECTED)).toEqual({ earnedAt: LATE, baseGameOnly: false })
     expect(awardPlatinum(db, id, DETECTED)).toBeNull()
     expect(rows()).toEqual([
       {
@@ -190,7 +197,7 @@ describe('awarding', () => {
   it('gives no date when none of the unlocks is dated', () => {
     const id = seed('1', [achievement('a')], [['a', null]])
 
-    expect(awardPlatinum(db, id, DETECTED)).toEqual({ earnedAt: null })
+    expect(awardPlatinum(db, id, DETECTED)).toEqual({ earnedAt: null, baseGameOnly: false })
   })
 
   it('awards nothing to a game that is not complete', () => {
@@ -236,5 +243,66 @@ describe('awarding', () => {
     expect(awardPlatinums(db)).toBe(1)
     expect(awardPlatinums(db)).toBe(0)
     expect(rows()).toEqual([expect.objectContaining({ platform_game_id: complete })])
+  })
+})
+
+describe('awardPlatinum with achievement sets', () => {
+  const at = (day: number) => new Date(Date.UTC(2026, 8, day))
+  const simple = (externalId: string): RemoteAchievement => ({
+    externalId,
+    name: externalId,
+    description: null,
+    iconUrl: null,
+    iconLockedUrl: null,
+    hidden: false,
+    points: null,
+    tier: null,
+    globalPercent: null,
+  })
+
+  function seedWithSet(dlc: boolean, unlocks: Record<string, Date>) {
+    const db = new DatabaseSync(':memory:')
+    applyMigrations(db)
+    const account = upsertAccount(db, { platform: 'steam', externalId: 'a', displayName: 'P' })
+    addPlatformGames(db, account, [
+      {
+        ref: { externalId: 'g' },
+        title: 'Game',
+        iconUrl: null,
+        coverUrl: null,
+        lastPlayed: null,
+        recentlyPlayed: false,
+      },
+    ])
+    const { id } = getPlatformGameByExternalId(db, account.id, 'g')
+    upsertAchievements(db, id, ['base1', 'base2', 'extra1', 'extra2'].map(simple))
+    replaceAchievementSets(db, id, [
+      { externalId: '1', name: 'Extra', dlc, achievementExternalIds: ['extra1', 'extra2'] },
+    ])
+    insertNewUnlocks(
+      db,
+      id,
+      Object.entries(unlocks).map(([achievementExternalId, unlockedAt]) => ({
+        achievementExternalId,
+        unlockedAt,
+        progress: null,
+      })),
+    )
+    return { db, id }
+  }
+
+  it.each([
+    ['a DLC', true],
+    ['an update', false],
+  ])('is earned with %s left, dated by the last base game achievement', (_, dlc) => {
+    const { db, id } = seedWithSet(dlc, { base1: at(1), base2: at(2), extra1: at(9) })
+
+    expect(awardPlatinum(db, id)).toEqual({ earnedAt: at(2), baseGameOnly: true })
+  })
+
+  it('is not earned by finishing only the DLC', () => {
+    const { db, id } = seedWithSet(true, { base1: at(1), extra1: at(2), extra2: at(3) })
+
+    expect(awardPlatinum(db, id)).toBeNull()
   })
 })

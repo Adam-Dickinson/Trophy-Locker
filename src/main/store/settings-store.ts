@@ -24,6 +24,7 @@ const UPDATES_AUTO_CHECK = 'updates.autoCheck'
 const UPDATES_DISMISSED = 'updates.dismissedVersion'
 const UPDATES_NOTIFIED = 'updates.notifiedVersion'
 const FEEDBACK_ASK_AT = 'feedback.askAt'
+const RELEASE_NOTES_SEEN = 'releaseNotes.seenVersion'
 
 const notificationSettingsSchema = z.object({
   corner: z.enum(TOAST_CORNERS),
@@ -219,6 +220,14 @@ export function saveUpdateSettings(db: DatabaseSync, patch: Partial<UpdateSettin
   if (patch.dismissedVersion !== undefined)
     writeSetting(db, UPDATES_DISMISSED, patch.dismissedVersion)
   if (patch.notifiedVersion !== undefined) writeSetting(db, UPDATES_NOTIFIED, patch.notifiedVersion)
+}
+
+export function readSeenReleaseNotes(db: DatabaseSync): string | null {
+  return readParsed(db, RELEASE_NOTES_SEEN, z.string().min(1).nullable(), null)
+}
+
+export function saveSeenReleaseNotes(db: DatabaseSync, version: string): void {
+  writeSetting(db, RELEASE_NOTES_SEEN, version)
 }
 
 export function readFeedbackAskAt(db: DatabaseSync): number | null | undefined {

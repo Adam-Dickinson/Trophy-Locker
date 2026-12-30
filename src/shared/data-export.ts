@@ -9,6 +9,11 @@ export interface ExportedUnlock {
   readonly progressMax: number | null
 }
 
+export interface ExportedAchievementSet {
+  readonly name: string
+  readonly dlc: boolean
+}
+
 export interface ExportedAchievement {
   readonly id: number
   readonly name: string
@@ -19,6 +24,7 @@ export interface ExportedAchievement {
   readonly points: number | null
   readonly tier: string | null
   readonly globalPercent: number | null
+  readonly set: ExportedAchievementSet | null
   readonly unlock: ExportedUnlock | null
 }
 

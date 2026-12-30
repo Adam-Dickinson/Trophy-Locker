@@ -12,6 +12,7 @@ import {
   getPlatformGameByExternalId,
   insertNewUnlocks,
   removeMissingAchievements,
+  replaceAchievementSets,
   setBaselineDone,
   upsertAchievements,
 } from '../store/sync-store'
@@ -32,6 +33,7 @@ export async function runSyncPass(
   try {
     upsertAchievements(db, platformGame.id, remote.achievements)
     removeMissingAchievements(db, platformGame.id, remote.achievements)
+    if (remote.sets) replaceAchievementSets(db, platformGame.id, remote.sets)
     const newUnlocks = insertNewUnlocks(db, platformGame.id, remote.unlocks)
 
     const { baselineDone, baselineCutoff: cutoff } = platformGame
@@ -53,7 +55,7 @@ export async function runSyncPass(
       events.push({
         platform: account.platform,
         gameTitle: platformGame.title,
-        achievement: appPlatinumAchievement(platformGame.title),
+        achievement: appPlatinumAchievement(platformGame.title, platinum.baseGameOnly),
         unlockedAt: platinum.earnedAt,
         detectedAt,
       })

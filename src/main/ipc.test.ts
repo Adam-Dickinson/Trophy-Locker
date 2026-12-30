@@ -139,6 +139,8 @@ const fakes = {
   getFeedbackPromptDue: vi.fn(() => true),
   answerFeedbackPrompt: vi.fn(),
   sendFeedback: vi.fn(() => Promise.resolve({ ok: true as const })),
+  getUnseenReleaseNotes: vi.fn(() => [{ version: '1.6.0', changes: ['Better'] }]),
+  markReleaseNotesSeen: vi.fn(),
   listLibrary: vi.fn(() => []),
   getGame: vi.fn(() => null),
   mergeGames: vi.fn(),
@@ -238,6 +240,8 @@ describe('registerIpcHandlers', () => {
     IPC.getFeedbackPromptDue,
     IPC.answerFeedbackPrompt,
     IPC.sendFeedback,
+    IPC.getUnseenReleaseNotes,
+    IPC.markReleaseNotesSeen,
     IPC.listLibrary,
     IPC.getGame,
     IPC.mergeGames,
@@ -1100,6 +1104,18 @@ describe('launch handlers', () => {
       })
     }
     expect(fakes.chooseEmulatorProgram).not.toHaveBeenCalled()
+  })
+})
+
+describe('release notes handlers', () => {
+  it('returns the unseen notes and marks them seen', () => {
+    expect(call(IPC.getUnseenReleaseNotes, TRUSTED)).toEqual([
+      { version: '1.6.0', changes: ['Better'] },
+    ])
+
+    call(IPC.markReleaseNotesSeen, TRUSTED)
+
+    expect(fakes.markReleaseNotesSeen).toHaveBeenCalledOnce()
   })
 })
 

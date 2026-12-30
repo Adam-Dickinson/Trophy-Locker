@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ReplayTarget } from '@shared/ipc'
 import type { UnlockEvent } from '@shared/models'
 import type { Platform } from '@shared/platform'
-import { appPlatinumAchievement } from './platinum'
+import { appPlatinumAchievement, HAS_SETS } from './platinum'
 
 interface UnlockedRecord {
   external_id: string
@@ -21,6 +21,7 @@ interface UnlockedRecord {
 }
 
 interface PlatinumRecord {
+  has_sets: number
   earned_at: string | null
   detected_at: string
   game_title: string
@@ -68,7 +69,8 @@ function findUnlockedAchievement(db: DatabaseSync, achievementId: number): Unloc
 function findPlatinum(db: DatabaseSync, platformGameId: number): UnlockEvent | null {
   const row = db
     .prepare(
-      `SELECT p.earned_at, p.detected_at, pg.title AS game_title, pg.platform
+      `SELECT p.earned_at, p.detected_at, pg.title AS game_title, pg.platform,
+              ${HAS_SETS} AS has_sets
        FROM platinum p
        JOIN platform_game pg ON pg.id = p.platform_game_id
        WHERE p.platform_game_id = ?`,
@@ -78,7 +80,7 @@ function findPlatinum(db: DatabaseSync, platformGameId: number): UnlockEvent | n
   return {
     platform: row.platform,
     gameTitle: row.game_title,
-    achievement: appPlatinumAchievement(row.game_title),
+    achievement: appPlatinumAchievement(row.game_title, row.has_sets === 1),
     unlockedAt: toDate(row.earned_at),
     detectedAt: new Date(row.detected_at),
   }

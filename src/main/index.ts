@@ -54,6 +54,7 @@ import { chooseDelivery, NotificationStateReader } from './fullscreen'
 import { createNativeToaster } from './native-toast'
 import { NotificationService, unlockToast } from './notifications'
 import { OverlayService } from './overlay-service'
+import { createReleaseNotesService } from './release-notes-service'
 import { EaProvider } from './providers/ea'
 import { EA_SIGN_IN_URL, readSignInCookies } from './providers/ea/auth'
 import { EpicProvider } from './providers/epic'
@@ -97,12 +98,14 @@ import {
   readLogLevel,
   readNotificationSettings,
   readOnboardingCompleted,
+  readSeenReleaseNotes,
   readUpdateSettings,
   saveEmulatorProgram,
   saveFeedbackAskAt,
   saveLogLevel,
   saveOnboardingCompleted,
   saveProfileName,
+  saveSeenReleaseNotes,
   saveUpdateSettings,
   updateNotificationSettings,
 } from './store/settings-store'
@@ -506,6 +509,13 @@ async function start(): Promise<void> {
   })
   feedback.schedule()
 
+  const releaseNotes = createReleaseNotesService({
+    currentVersion: app.getVersion(),
+    readSeenVersion: () => readSeenReleaseNotes(db),
+    saveSeenVersion: (version) => saveSeenReleaseNotes(db, version),
+  })
+  releaseNotes.start(readOnboardingCompleted(db) || listAccountSummaries(db).length > 0)
+
   let updateNotification: Notification | null = null
   const updateService = new UpdateService({
     updater: app.isPackaged ? packagedUpdater() : null,
@@ -641,6 +651,8 @@ async function start(): Promise<void> {
     getFeedbackPromptDue: () => feedback.isDue(),
     answerFeedbackPrompt: (answer) => feedback.answer(answer),
     sendFeedback: (input) => feedback.send(input),
+    getUnseenReleaseNotes: () => releaseNotes.unseen(),
+    markReleaseNotesSeen: () => releaseNotes.markSeen(),
     listLibrary: () => listLibraryGames(db),
     getGame: (id) => getGameDetail(db, id),
     mergeGames: ({ intoGameId, gameId }) => {

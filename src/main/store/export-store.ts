@@ -62,6 +62,8 @@ interface AchievementRow {
   points: number | null
   tier: string | null
   global_percent: number | null
+  set_name: string | null
+  set_dlc: number | null
   has_unlock: number
   unlocked_at: string | null
   detected_at: string | null
@@ -165,9 +167,11 @@ function readAchievements(
     .prepare(
       `SELECT a.id, a.platform_game_id, a.name, a.description, a.icon_url, a.icon_locked_url,
               a.hidden, a.points, a.tier, a.global_percent,
+              s.name AS set_name, s.dlc AS set_dlc,
               (u.id IS NOT NULL) AS has_unlock, u.unlocked_at, u.detected_at,
               u.progress_cur, u.progress_max
        FROM achievement a
+       LEFT JOIN achievement_set s ON s.id = a.set_id
        LEFT JOIN unlock u ON u.achievement_id = a.id
        ORDER BY a.id`,
     )
@@ -184,6 +188,7 @@ function readAchievements(
       points: row.points,
       tier: row.tier,
       globalPercent: row.global_percent,
+      set: row.set_name === null ? null : { name: row.set_name, dlc: row.set_dlc === 1 },
       unlock: row.has_unlock
         ? {
             unlockedAt: row.unlocked_at,

@@ -33,6 +33,7 @@ let refreshRefused = false
 let accessRejected = false
 let summaryReply = fixture('trophy-summary.json')
 let earnedReply = fixture('user-trophies-ps5.json')
+let groupsStatus = 200
 
 function json(body: string, status = 200): Response {
   return new Response(body, { status })
@@ -81,6 +82,9 @@ function answer(url: URL, init: RequestInit | undefined): Response {
   if (url.pathname.endsWith('/npCommunicationIds/NPWR37356_00/trophyGroups/all/trophies')) {
     return json(fixture('title-trophies-ps5.json'))
   }
+  if (url.pathname.endsWith('/npCommunicationIds/NPWR37356_00/trophyGroups')) {
+    return json(fixture('trophy-groups-ps5.json'), groupsStatus)
+  }
   throw new Error(`unexpected request to ${url.href}`)
 }
 
@@ -94,6 +98,7 @@ beforeEach(() => {
   accessRejected = false
   summaryReply = fixture('trophy-summary.json')
   earnedReply = fixture('user-trophies-ps5.json')
+  groupsStatus = 200
   fetchMock.mockImplementation((input, init) =>
     Promise.resolve(answer(new URL(String(input)), init)),
   )
@@ -306,6 +311,41 @@ describe('PlayStationProvider', () => {
       expect(game.achievements).toHaveLength(45)
       expect(game.unlocks).toHaveLength(39)
       expect(fetchMock.mock.calls.at(-1)?.[0]).toContain('npServiceName=trophy2')
+    })
+
+    it('names the trophy groups outside the base game', async () => {
+      const psn = provider()
+      await psn.refresh(stored())
+
+      const { sets } = await psn.fetchGame(stored(), { externalId: STELLAR_BLADE })
+
+      expect(sets).toHaveLength(1)
+      expect(sets?.[0]).toMatchObject({ externalId: '001', name: 'New Game +', dlc: false })
+      expect(sets?.[0]?.achievementExternalIds).toHaveLength(2)
+    })
+
+    it('still returns the game, with its groups unknown, when PSN has no group list', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+      groupsStatus = 404
+      const psn = provider()
+      await psn.refresh(stored())
+
+      const game = await psn.fetchGame(stored(), { externalId: STELLAR_BLADE })
+
+      expect(game.achievements).toHaveLength(45)
+      expect(game.sets).toBeUndefined()
+      expect(warn).toHaveBeenCalledOnce()
+      warn.mockRestore()
+    })
+
+    it('asks to retry when PSN is limiting requests while the groups are read', async () => {
+      groupsStatus = 429
+      const psn = provider()
+      await psn.refresh(stored())
+
+      const error = await errorFrom(psn.fetchGame(stored(), { externalId: STELLAR_BLADE }))
+
+      expect(error.kind).toBe('rate_limited')
     })
 
     it('refuses a game id that is not a trophy list', async () => {

@@ -17,7 +17,7 @@ function game(unlocked: number, total: number): LibraryGame {
 describe('gameProgress', () => {
   it('reports a game part way through', () => {
     expect(gameProgress(game(34, 42))).toEqual({
-      synced: true,
+      unread: null,
       percent: 80,
       completed: false,
       left: 8,
@@ -30,10 +30,27 @@ describe('gameProgress', () => {
 
   it('reports a game whose achievements are not read yet', () => {
     expect(gameProgress(game(0, 0))).toEqual({
-      synced: false,
+      unread: 'pending',
       percent: 0,
       completed: false,
       left: 0,
     })
+  })
+})
+
+describe('gameProgress of a game with nothing to show', () => {
+  it.each(['pending', 'failed', 'no_achievements'] as const)(
+    'passes the reason %s on',
+    (unread) => {
+      expect(gameProgress({ ...game(0, 0), unread })).toMatchObject({ unread, percent: 0 })
+    },
+  )
+})
+
+describe('gameProgress of a game with an update', () => {
+  it('is completed once the base game is, with the percentage of everything', () => {
+    const updated = { ...game(33, 52), base: { unlocked: 33, total: 33 } }
+
+    expect(gameProgress(updated)).toEqual({ unread: null, percent: 63, completed: true, left: 19 })
   })
 })

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { ProviderError } from '@shared/errors'
 import type { Secret } from '@shared/secret'
-import { retryAfterMs } from '../providers/http'
+import { retryAfterMs, withTimeout } from '../providers/http'
 import { matchKey } from '../store/match-key'
 
 const BASE_URL = 'https://www.steamgriddb.com/api/v2'
@@ -78,7 +78,7 @@ async function sgdbGet(path: string, key: Secret, signal?: AbortSignal): Promise
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       headers: { Accept: 'application/json', Authorization: `Bearer ${key.expose()}` },
-      signal,
+      signal: withTimeout(signal),
     })
     text = await response.text()
   } catch (error) {

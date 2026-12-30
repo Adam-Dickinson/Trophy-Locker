@@ -68,7 +68,10 @@ describe('xblGet', () => {
 
     await xblGet(TITLEHUB, { auth: AUTH, contractVersion: 2, signal: controller.signal })
 
-    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(controller.signal)
+    const signal = fetchMock.mock.calls[0]?.[1]?.signal
+    expect(signal?.aborted).toBe(false)
+    controller.abort()
+    expect(signal?.aborted).toBe(true)
   })
 
   it('treats a 401 (the empty reply to a bad token) as expired sign-in', async () => {

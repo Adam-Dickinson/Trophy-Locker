@@ -1,5 +1,5 @@
 import { matchesSearch, searchWords } from '@/lib/search'
-import type { LibraryGame } from '@shared/library'
+import { isCompleted, type LibraryGame } from '@shared/library'
 import { PLATFORMS, type Platform } from '@shared/platform'
 
 export type SortId = 'recent' | 'completion' | 'playtime' | 'title' | 'platform'
@@ -46,12 +46,12 @@ export const STATUSES: Record<StatusId, { label: string; keep: (game: LibraryGam
   all: { label: 'All', keep: () => true },
   in_progress: {
     label: 'In progress',
-    keep: (game) => game.unlocked > 0 && game.unlocked < game.total,
+    keep: (game) => game.unlocked > 0 && !isCompleted(game),
   },
   not_started: { label: 'Not started', keep: (game) => game.unlocked === 0 },
   completed: {
     label: 'Completed',
-    keep: (game) => game.total > 0 && game.unlocked === game.total,
+    keep: isCompleted,
   },
 }
 

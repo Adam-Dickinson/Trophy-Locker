@@ -146,3 +146,49 @@ describe('PlatinumBanner', () => {
     expect(container).toBeEmptyDOMElement()
   })
 })
+
+describe('PlatinumBanner with achievement sets', () => {
+  const inSet = (id: number, setId: number) => achievement(id, { setId })
+  const DLC = { id: 1, name: 'Spaced Out!', dlc: true }
+
+  it('asks for the base game achievements only', () => {
+    render(
+      <PlatinumBanner
+        entry={entry([done(1), achievement(2), inSet(3, 1), inSet(4, 1)], {
+          sets: [DLC],
+          base: { unlocked: 1, total: 2 },
+        })}
+      />,
+    )
+
+    expect(banner()).toHaveTextContent('Unlock all 2 base game achievements')
+    expect(banner()).toHaveTextContent('1 achievement to go')
+  })
+
+  it("counts only the base game towards the platform's own platinum", () => {
+    render(
+      <PlatinumBanner
+        entry={entry([own(), done(1), inSet(2, 1)], {
+          sets: [DLC],
+          base: { unlocked: 1, total: 2 },
+        })}
+      />,
+    )
+
+    expect(banner()).toHaveTextContent('Every other achievement is unlocked')
+  })
+
+  it('says an earned platinum is for the base game', () => {
+    render(
+      <PlatinumBanner
+        entry={entry([done(1), inSet(2, 1)], {
+          sets: [DLC],
+          base: { unlocked: 1, total: 1 },
+          appPlatinum: { earnedAt: EARNED },
+        })}
+      />,
+    )
+
+    expect(banner()).toHaveTextContent('Every base game achievement in Elden Ring')
+  })
+})

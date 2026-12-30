@@ -1,6 +1,6 @@
 import { ProviderError } from '@shared/errors'
 import type { Secret } from '@shared/secret'
-import { retryAfterMs } from '../http'
+import { retryAfterMs, withTimeout } from '../http'
 
 export const UBISOFT_LAUNCHER_APP_ID = 'f68a4bb5-608a-4ff2-8123-be8ef797e0a6'
 
@@ -70,7 +70,7 @@ export async function ubisoftFetch(url: string, init: UbisoftFetchInit): Promise
   let response: Response
   let text: string
   try {
-    response = await fetch(url, init)
+    response = await fetch(url, { ...init, signal: withTimeout(init.signal) })
     text = await response.text()
   } catch (error) {
     if (init.signal?.aborted) throw error

@@ -17,8 +17,8 @@ interface LibraryProfileProps {
 }
 
 export function LibraryProfile({ name, games, stats }: LibraryProfileProps) {
-  const unlocked = games.reduce((sum, game) => sum + game.unlocked, 0)
-  const total = games.reduce((sum, game) => sum + game.total, 0)
+  const unlocked = games.reduce((sum, game) => sum + game.unlocked + (game.dlc?.unlocked ?? 0), 0)
+  const total = games.reduce((sum, game) => sum + game.total + (game.dlc?.total ?? 0), 0)
 
   return (
     <section

@@ -4,7 +4,7 @@ import { Button } from '@/components/Button'
 import { PlatformTile } from '@/components/PlatformTile'
 import { formatAgo, plural } from '@/lib/format'
 import { completionPercent } from '@shared/dashboard'
-import type { AccountSummary } from '@shared/ipc'
+import type { AccountSummary, SyncProblem } from '@shared/ipc'
 import type { AccountStatus } from '@shared/models'
 import { platformName } from '@shared/platform'
 import { SourceKind } from './SourceKind'
@@ -230,8 +230,35 @@ function SyncNote({ account }: { account: AccountSummary }) {
         >
           <div className="h-full rounded-full bg-primary" style={{ width: `${percent}%` }} />
         </div>
+        {account.syncProblem && <ProblemNote name={name} problem={account.syncProblem} />}
+      </div>
+    )
+  }
+  if (account.syncProblem) {
+    return (
+      <div className="mt-4">
+        <ProblemNote name={name} problem={account.syncProblem} />
       </div>
     )
   }
   return null
+}
+
+function ProblemNote({ name, problem }: { name: string; problem: SyncProblem }) {
+  return <p className="text-sm text-warning">{problemText(name, problem)}</p>
+}
+
+function problemText(name: string, { reason, failedGames }: SyncProblem): string {
+  const what =
+    failedGames === 0 ? 'your game list' : `achievements for ${plural(failedGames, 'game')}`
+  switch (reason) {
+    case 'private_profile':
+      return `Couldn’t read ${what}, because this ${name} profile is private. In Steam, open your profile, then Edit Profile → Privacy Settings, and set “My profile” and “Game details” to Public. Then press Resync.`
+    case 'rate_limited':
+      return `Couldn’t read ${what}, because ${name} asked the app to slow down. It tries again by itself.`
+    case 'network':
+      return `Couldn’t read ${what}, because ${name} didn’t answer. It tries again by itself.`
+    case 'other':
+      return `Couldn’t read ${what}. The app tries again by itself; the reason is in Settings, under Logs.`
+  }
 }

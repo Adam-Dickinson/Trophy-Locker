@@ -1,8 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { platinumDescription } from '@shared/library'
 import type { RemoteAchievement } from '@shared/models'
 import { foldAccents } from '@shared/text'
 
 export const APP_PLATINUM_ID = 'trophy-locker:platinum'
+
+export const HAS_SETS = 'EXISTS(SELECT 1 FROM achievement_set s WHERE s.platform_game_id = pg.id)'
 
 const MAX_DESCRIPTION = 90
 const MAX_WORDS_BETWEEN = 4
@@ -69,11 +72,11 @@ function wordsOf(text: string): string[] {
   )
 }
 
-export function appPlatinumAchievement(gameTitle: string): RemoteAchievement {
+export function appPlatinumAchievement(gameTitle: string, baseGameOnly = false): RemoteAchievement {
   return {
     externalId: APP_PLATINUM_ID,
     name: 'Platinum',
-    description: `Every achievement in ${gameTitle}`,
+    description: platinumDescription(gameTitle, baseGameOnly),
     iconUrl: null,
     iconLockedUrl: null,
     hidden: false,
@@ -85,6 +88,7 @@ export function appPlatinumAchievement(gameTitle: string): RemoteAchievement {
 
 export interface AwardedPlatinum {
   readonly earnedAt: Date | null
+  readonly baseGameOnly: boolean
 }
 
 export function awardPlatinum(
@@ -102,7 +106,7 @@ export function awardPlatinum(
 
   const achievements = db
     .prepare(
-      `SELECT a.tier, a.description, u.id AS unlock_id, u.unlocked_at
+      `SELECT a.tier, a.description, u.id AS unlock_id, u.unlocked_at, a.set_id
        FROM achievement a
        LEFT JOIN unlock u ON u.achievement_id = a.id
        WHERE a.platform_game_id = ?`,
@@ -110,15 +114,18 @@ export function awardPlatinum(
     .all(platformGameId) as unknown as (PlatinumCandidate & {
     unlock_id: number | null
     unlocked_at: string | null
+    set_id: number | null
   })[]
 
+  const base = achievements.filter((a) => a.set_id === null)
+  const required = base.length > 0 ? base : achievements
   const complete =
-    achievements.length > 0 &&
-    achievements.every((a) => a.unlock_id !== null) &&
+    required.length > 0 &&
+    required.every((a) => a.unlock_id !== null) &&
     !achievements.some((a) => isPlatinumAchievement(a, entry.title))
   if (!complete) return null
 
-  const earnedAt = achievements
+  const earnedAt = required
     .map((a) => a.unlocked_at)
     .reduce<string | null>(
       (latest, at) => (at !== null && (latest === null || at > latest) ? at : latest),
@@ -127,7 +134,10 @@ export function awardPlatinum(
   db.prepare(
     'INSERT INTO platinum (platform_game_id, earned_at, detected_at) VALUES (?, ?, ?)',
   ).run(platformGameId, earnedAt, detectedAt.toISOString())
-  return { earnedAt: earnedAt === null ? null : new Date(earnedAt) }
+  return {
+    earnedAt: earnedAt === null ? null : new Date(earnedAt),
+    baseGameOnly: required.length < achievements.length,
+  }
 }
 
 export function awardPlatinums(db: DatabaseSync, detectedAt = new Date()): number {

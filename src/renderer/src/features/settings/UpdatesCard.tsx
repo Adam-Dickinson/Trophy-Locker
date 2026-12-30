@@ -1,6 +1,8 @@
 import { useId, useState } from 'react'
 import { Button } from '@/components/Button'
 import { useUpdateState } from '@/features/updates/useUpdateState'
+import { ReleaseNotesDialog } from '@/features/release-notes/ReleaseNotesDialog'
+import { notesUpTo } from '@shared/release-notes'
 import type { UpdateState } from '@shared/updates'
 
 function statusText(state: UpdateState): string {
@@ -26,6 +28,7 @@ export function UpdatesCard() {
   const { state, apply } = useUpdateState()
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [showNotes, setShowNotes] = useState(false)
   const id = useId()
 
   async function run(action: () => Promise<UpdateState | void>) {
@@ -94,6 +97,9 @@ export function UpdatesCard() {
                 Restart and update
               </Button>
             )}
+            <Button variant="secondary" onClick={() => setShowNotes(true)}>
+              What’s new
+            </Button>
           </div>
 
           <div className="flex flex-col gap-1 text-sm">
@@ -115,6 +121,13 @@ export function UpdatesCard() {
             </p>
           </div>
         </>
+      )}
+
+      {state && showNotes && (
+        <ReleaseNotesDialog
+          notes={notesUpTo(state.currentVersion)}
+          onClose={() => setShowNotes(false)}
+        />
       )}
 
       {failed && (

@@ -74,10 +74,14 @@ describe('GameRow', () => {
     expect(screen.getByText('Completed')).toBeInTheDocument()
   })
 
-  it('says a game is not read yet before its first sync', () => {
-    render(<GameRow game={game({ unlocked: 0, total: 0 })} onOpen={vi.fn()} />)
+  it.each([
+    [undefined, 'Syncing…'],
+    ['failed', 'Couldn’t sync'],
+    ['no_achievements', 'No achievements'],
+  ] as const)('says why there is nothing to count (%s)', (unread, label) => {
+    render(<GameRow game={game({ unlocked: 0, total: 0, unread })} onOpen={vi.fn()} />)
 
-    expect(screen.getByText('Not read yet')).toBeInTheDocument()
+    expect(screen.getByText(label)).toBeInTheDocument()
     expect(screen.getByText('–')).toBeInTheDocument()
   })
 

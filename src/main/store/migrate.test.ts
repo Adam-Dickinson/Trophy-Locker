@@ -31,6 +31,7 @@ describe('migrations', () => {
       'game',
       'platform_game',
       'achievement',
+      'achievement_set',
       'unlock',
       'sync_state',
       'setting',
@@ -244,6 +245,50 @@ describe('migrations', () => {
         portrait_url: null,
         hero_url: null,
       },
+    ])
+  })
+
+  it('add achievement sets, leaving existing achievements and unlocks in the base game', () => {
+    const db = new DatabaseSync(':memory:')
+    db.exec('PRAGMA foreign_keys = ON')
+    applyMigrations(db, MIGRATIONS.slice(0, 9))
+    db.exec(`
+      INSERT INTO account (id, platform, external_id, display_name, status, created_at)
+      VALUES (1, 'steam', 's', 'Test', 'connected', '2026-01-01');
+      INSERT INTO game (id, title, sort_title) VALUES (1, 'A', 'a');
+      INSERT INTO platform_game (id, game_id, account_id, platform, external_id, title)
+      VALUES (1, 1, 1, 'steam', '400', 'A');
+      INSERT INTO achievement (id, platform_game_id, external_id, name) VALUES (1, 1, 'a1', 'One');
+      INSERT INTO unlock (achievement_id, unlocked_at, detected_at)
+      VALUES (1, '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z');
+    `)
+
+    applyMigrations(db)
+
+    expect(
+      db
+        .prepare(
+          `SELECT a.name, a.set_id, u.unlocked_at FROM achievement a
+           JOIN unlock u ON u.achievement_id = a.id`,
+        )
+        .all(),
+    ).toEqual([{ name: 'One', set_id: null, unlocked_at: '2026-02-01T00:00:00.000Z' }])
+    expect(db.prepare('SELECT COUNT(*) AS n FROM achievement_set').get()).toEqual({ n: 0 })
+  })
+
+  it('add the kind of a sync error, keeping failures recorded before it', () => {
+    const db = new DatabaseSync(':memory:')
+    applyMigrations(db, MIGRATIONS.slice(0, 10))
+    db.exec(`
+      INSERT INTO account (id, platform, external_id, display_name, status, created_at)
+      VALUES (1, 'steam', 's', 'Test', 'connected', '2026-01-01');
+      INSERT INTO sync_state (account_id, scope, last_error) VALUES (1, 'game:400', 'offline');
+    `)
+
+    applyMigrations(db)
+
+    expect(db.prepare('SELECT scope, last_error, error_kind FROM sync_state').all()).toEqual([
+      { scope: 'game:400', last_error: 'offline', error_kind: null },
     ])
   })
 
