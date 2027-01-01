@@ -1,63 +1,5 @@
-import type { Rarity } from '@shared/rarity'
-
-export type ChimeSound = Rarity | 'platinum'
-
-interface Overtone {
-  readonly ratio: number
-  readonly gain: number
-  readonly attack: number
-  readonly decay: number
-}
-
-interface ToneEvent {
-  readonly kind: 'tone'
-  readonly at: number
-  readonly frequency: number
-  readonly gain: number
-  readonly overtones: readonly Overtone[]
-}
-
-interface PopEvent {
-  readonly kind: 'pop'
-  readonly at: number
-}
-
-interface AirEvent {
-  readonly kind: 'air'
-  readonly at: number
-  readonly gain: number
-  readonly attack: number
-  readonly decay: number
-}
-
-export type ChimeEvent = ToneEvent | PopEvent | AirEvent
-
-const NOTE = {
-  A3: 220,
-  E4: 329.63,
-  A4: 440,
-  A5: 880,
-  Cs6: 1108.73,
-  E6: 1318.51,
-  A6: 1760,
-  Cs7: 2217.46,
-  E7: 2637.02,
-  A7: 3520,
-  Cs8: 4434.92,
-} as const
-
-type Note = keyof typeof NOTE
-
-const GLASS: readonly Overtone[] = [
-  { ratio: 1, gain: 1, attack: 0.002, decay: 0.38 },
-  { ratio: 1.004, gain: 0.6, attack: 0.002, decay: 0.42 },
-  { ratio: 2, gain: 0.12, attack: 0.001, decay: 0.12 },
-]
-
-const SWELL: readonly Overtone[] = [
-  { ratio: 1, gain: 1, attack: 0.3, decay: 0.9 },
-  { ratio: 2.003, gain: 0.25, attack: 0.35, decay: 0.7 },
-]
+import type { ChimeTheme, UnlockType } from '@shared/notification-sound'
+import { CHIME_SCORES, type AirEvent, type ChimeEvent, type ToneEvent } from './chime-scores'
 
 export const POP = { from: 1200, to: 600, glide: 0.03, gain: 0.5, attack: 0.001, decay: 0.04 }
 
@@ -71,48 +13,6 @@ const AIR_SMOOTHING = 0.9
 const AIR_DRIFT = 0.25
 const AIR_SEED = 7
 const RING_OUT = 7
-
-function tone(at: number, note: Note, gain: number, overtones = GLASS): ToneEvent {
-  return { kind: 'tone', at, frequency: NOTE[note], gain, overtones }
-}
-
-function run(at: number, notes: readonly Note[], step: number, gain: number): ToneEvent[] {
-  return notes.map((note, index) => tone(at + index * step, note, gain))
-}
-
-function pop(at: number): PopEvent {
-  return { kind: 'pop', at }
-}
-
-function air(at: number, gain: number, attack: number, decay: number): AirEvent {
-  return { kind: 'air', at, gain, attack, decay }
-}
-
-export const CHIME_SCORES: Readonly<Record<ChimeSound, readonly ChimeEvent[]>> = {
-  common: [pop(0), tone(0, 'A5', 0.8), tone(0.055, 'E6', 0.9)],
-  uncommon: [pop(0), ...run(0, ['A5', 'E6', 'A6'], 0.055, 0.85)],
-  rare: [pop(0), ...run(0, ['A5', 'Cs6', 'E6', 'A6'], 0.05, 0.85), air(0.1, 0.07, 0.02, 0.12)],
-  ultra_rare: [
-    pop(0),
-    ...run(0, ['A5', 'Cs6', 'E6', 'A6', 'Cs7'], 0.045, 0.85),
-    air(0.1, 0.08, 0.02, 0.14),
-    ...run(0.35, ['E7', 'A7'], 0.07, 0.15),
-  ],
-  platinum: [
-    air(0, 0.05, 0.25, 0.25),
-    tone(0, 'A3', 0.3, SWELL),
-    tone(0, 'E4', 0.3, SWELL),
-    tone(0, 'A4', 0.3, SWELL),
-    pop(0.25),
-    ...run(0.25, ['A5', 'Cs6', 'E6', 'A6', 'Cs7', 'E7'], 0.045, 0.8),
-    tone(0.55, 'A5', 0.45),
-    tone(0.55, 'E6', 0.45),
-    tone(0.55, 'A6', 0.45),
-    tone(0.55, 'Cs7', 0.45),
-    air(0.55, 0.06, 0.02, 0.2),
-    ...run(0.75, ['E7', 'A7', 'Cs8', 'A7'], 0.08, 0.14),
-  ],
-}
 
 function ringOut(attack: number, decay: number): number {
   return attack + decay * RING_OUT
@@ -133,8 +33,8 @@ function eventEnd(event: ChimeEvent): number {
   }
 }
 
-export function chimeDuration(sound: ChimeSound): number {
-  return Math.max(...CHIME_SCORES[sound].map(eventEnd)) + ECHO_SECONDS
+export function chimeDuration(sound: UnlockType, theme: ChimeTheme = 'classic'): number {
+  return Math.max(...CHIME_SCORES[theme][sound].map(eventEnd)) + ECHO_SECONDS
 }
 
 function seededRandom(seed: number): () => number {
@@ -207,7 +107,7 @@ function envelope(
 function playTone(context: AudioContext, bus: AudioNode, event: ToneEvent, start: number): void {
   for (const overtone of event.overtones) {
     const oscillator = context.createOscillator()
-    oscillator.type = 'sine'
+    oscillator.type = event.wave
     oscillator.frequency.value = event.frequency * overtone.ratio
     const shape = envelope(
       context,
@@ -254,7 +154,7 @@ function playEvent(context: AudioContext, bus: AudioNode, event: ChimeEvent, sta
   }
 }
 
-export function playChime(sound: ChimeSound, volume: number): void {
+export function playChime(sound: UnlockType, volume: number, theme: ChimeTheme = 'classic'): void {
   if (volume <= 0 || typeof AudioContext === 'undefined') return
 
   const context = new AudioContext()
@@ -269,7 +169,7 @@ export function playChime(sound: ChimeSound, volume: number): void {
   bus.connect(createEcho(context)).connect(echoMix).connect(output)
 
   const start = context.currentTime
-  for (const event of CHIME_SCORES[sound]) playEvent(context, bus, event, start)
+  for (const event of CHIME_SCORES[theme][sound]) playEvent(context, bus, event, start)
 
-  setTimeout(() => void context.close(), chimeDuration(sound) * 1000)
+  setTimeout(() => void context.close(), chimeDuration(sound, theme) * 1000)
 }

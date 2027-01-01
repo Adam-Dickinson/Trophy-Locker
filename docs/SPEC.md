@@ -34,6 +34,7 @@ Priority: **P0** = MVP, **P1** = v1.0, **P2** = later.
 | F-20 | Overlay toast on new unlock (transparent, click-through, always-on-top) | P0 |
 | F-21 | Configurable corner, monitor, duration, scale, opacity | P1 |
 | F-22 | Rarity tiers and per-tier sound | P1 |
+| F-47 | Choose the notification sound: four built-in sounds that grow with rarity, and the user's own MP3, WAV or OGG (up to 2 MB, first 10 seconds) for any unlock type (Common, Uncommon, Rare, Ultra Rare, Platinum) or one file for all. A type without a file, or whose file cannot be played, uses the chosen built-in sound. The app keeps its own copies. Desktop pop-ups only; the stream overlay keeps the Classic sound | P2 |
 | F-23 | Queue/stack/collapse logic for bursts | P0 |
 | F-24 | Native OS toast fallback | P1 |
 | F-25 | Do Not Disturb (manual, schedule) | P1 |
@@ -333,7 +334,10 @@ The UI has no Node.js access. It calls the main process through `window.api`, wh
 | `connectShadPs4({ path, userId })` | `accounts:connect-shadps4` | Connects one shadPS4 user (ADR-0015): the account is the folder plus the user, with no secret, named after the user, and syncing starts. Only a folder the main process found or the user chose in its picker is accepted, so the page can't point it at any other path; anything else, or a user id that isn't a number, answers `invalid_input` |
 | `openEpicSignIn()` | `accounts:open-epic-sign-in` | Opens Epic's sign-in page in the user's browser. After signing in, Epic shows a page with a one-time `authorizationCode` for the user to copy |
 | `connectEpic({ code, acceptedUnofficial: true })` | `accounts:connect-epic` | Takes the pasted text (the 32-character code, or the whole page Epic showed), swaps the code for tokens, saves the account (keyed by Epic account ID, named by display name) and the refresh token, and starts syncing it. Refused with `invalid_input` unless `acceptedUnofficial` is exactly `true` (rule 5) or when the text holds no code; a used or expired code answers `code_rejected` |
-| `getNotificationSettings()` | `notifications:get-settings` | `NotificationSettings`: corner, monitor (`'primary'` or a display id), toast size, duration, minimum rarity to show, per-platform toggles and sound (enabled, volume). Defaults to `DEFAULT_NOTIFICATION_SETTINGS` |
+| `getNotificationSettings()` | `notifications:get-settings` | `NotificationSettings`: corner, monitor (`'primary'` or a display id), toast size, duration, minimum rarity to show, per-platform toggles and sound (enabled, volume, built-in theme, names of the custom files per unlock type). Defaults to `DEFAULT_NOTIFICATION_SETTINGS` |
+| `chooseCustomSound(target)` | `notifications:choose-custom-sound` | `target` is an unlock type or `'all'`. Opens a file dialog in the main process, checks and copies the file, and returns the new settings or why it was refused (F-47). The page never sees the path |
+| `removeCustomSound(type)` | `notifications:remove-custom-sound` | Deletes that type's copy and returns the new settings |
+| `getCustomSound(type)` | `notifications:get-custom-sound` | The bytes of the app's copy for that unlock type, or `null` |
 | `updateNotificationSettings(patch)` | `notifications:update-settings` | Merges a `NotificationSettingsPatch` into the stored settings (checked with zod; an invalid field is dropped rather than rejecting the call), repositions/rescales the overlay window at once, and returns the new `NotificationSettings`. Fires `onNotificationSettingsChanged`. A platinum always bypasses `minRarity` and a disabled platform |
 | `onNotificationSettingsChanged(listener)` | `notifications:settings-changed` (main → main and overlay windows) | Called with the new `NotificationSettings` whenever they change. Returns an unsubscribe function |
 | `getStreamOverlayStatus()` | `stream:get-status` | The stream overlay server's `StreamOverlayStatus`: `state` (`off`, `running` or `error`), the Browser Source `url` while running, and a plain `message` on error (such as the port being in use). Fires `onStreamOverlayStatusChanged` (`stream:status-changed`) whenever it changes |
@@ -375,7 +379,7 @@ The UI has no Node.js access. It calls the main process through `window.api`, wh
     "corner": "bottom-right", "monitor": "primary", "size": "medium",
     "durationSec": 5, "minRarity": "common",
     "enabledPlatforms": { "steam": true, "xbox": true, /* ...one per platform */ },
-    "sound": { "enabled": true, "volume": 0.6 },
+    "sound": { "enabled": true, "volume": 0.6, "theme": "classic", "customNames": {} },  // theme: classic, arcade, bell or deep; customNames: unlock type to file name
     "stream": { "enabled": false, "port": 47821, "sound": { "enabled": true, "volume": 0.6 } }
     "nativeInFullscreen": false,                                      // ADR-0020: Windows notification instead of the overlay in exclusive full-screen
     "quietHours": { "enabled": false, "start": 1320, "end": 420 }  // minutes after midnight, 22:00 to 07:00

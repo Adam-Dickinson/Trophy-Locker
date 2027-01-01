@@ -1,17 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  CHIME_SCORES,
-  ECHO_SECONDS,
-  MASTER_LEVEL,
-  POP,
-  chimeDuration,
-  playChime,
-  type ChimeEvent,
-  type ChimeSound,
-} from './chime'
+  CHIME_THEMES,
+  UNLOCK_TYPES,
+  type ChimeTheme,
+  type UnlockType,
+} from '@shared/notification-sound'
+import { ECHO_SECONDS, MASTER_LEVEL, POP, chimeDuration, playChime } from './chime'
+import { CHIME_SCORES, type ChimeEvent } from './chime-scores'
 
 const SAMPLE_RATE = 48000
-const ORDER: readonly ChimeSound[] = ['common', 'uncommon', 'rare', 'ultra_rare', 'platinum']
 
 class FakeParam {
   value = 0
@@ -116,8 +113,8 @@ class FakeAudioContext {
 
 let created: FakeAudioContext[]
 
-function playOnce(sound: ChimeSound, volume = 0.6): FakeAudioContext {
-  playChime(sound, volume)
+function playOnce(sound: UnlockType, volume = 0.6, theme?: ChimeTheme): FakeAudioContext {
+  playChime(sound, volume, theme)
   const context = created.at(-1)
   if (!context) throw new Error('no audio context was created')
   return context
@@ -147,20 +144,20 @@ afterEach(() => {
 
 describe('CHIME_SCORES', () => {
   it('opens every rarity tier with the pop', () => {
-    for (const sound of ORDER) {
-      expect(CHIME_SCORES[sound].some((event) => event.kind === 'pop')).toBe(true)
+    for (const sound of UNLOCK_TYPES) {
+      expect(CHIME_SCORES.classic[sound].some((event) => event.kind === 'pop')).toBe(true)
     }
   })
 
   it('plays two rising notes for a common unlock', () => {
-    const notes = tones(CHIME_SCORES.common)
+    const notes = tones(CHIME_SCORES.classic.common)
 
     expect(notes.map((note) => note.kind === 'tone' && note.frequency)).toEqual([880, 1318.51])
     expect(notes[0]?.at).toBeLessThan(notes[1]?.at ?? 0)
   })
 
-  it('gives each rarer tier more notes than the one before', () => {
-    const counts = ORDER.map((sound) => tones(CHIME_SCORES[sound]).length)
+  it.each(CHIME_THEMES)('gives each rarer %s tier more notes than the one before', (theme) => {
+    const counts = UNLOCK_TYPES.map((sound) => tones(CHIME_SCORES[theme][sound]).length)
 
     for (let i = 1; i < counts.length; i++) {
       expect(counts[i]).toBeGreaterThan(counts[i - 1] ?? 0)
@@ -168,7 +165,8 @@ describe('CHIME_SCORES', () => {
   })
 
   it('adds a breath of air from rare upwards', () => {
-    const hasAir = (sound: ChimeSound) => CHIME_SCORES[sound].some((event) => event.kind === 'air')
+    const hasAir = (sound: UnlockType) =>
+      CHIME_SCORES.classic[sound].some((event) => event.kind === 'air')
 
     expect(hasAir('common')).toBe(false)
     expect(hasAir('uncommon')).toBe(false)
@@ -177,8 +175,8 @@ describe('CHIME_SCORES', () => {
     expect(hasAir('platinum')).toBe(true)
   })
 
-  it('makes each rarer tier ring for longer, with the platinum longest', () => {
-    const durations = ORDER.map(chimeDuration)
+  it.each(CHIME_THEMES)('makes each rarer %s tier ring for longer', (theme) => {
+    const durations = UNLOCK_TYPES.map((sound) => chimeDuration(sound, theme))
 
     for (let i = 1; i < durations.length; i++) {
       expect(durations[i]).toBeGreaterThan(durations[i - 1] ?? 0)
@@ -216,6 +214,15 @@ describe('playChime', () => {
     for (const oscillator of context.oscillators) {
       expect(oscillator.type).toBe('sine')
     }
+  })
+
+  it('plays the notes of the chosen theme with its own wave', () => {
+    const context = playOnce('common', 0.6, 'arcade')
+
+    expect(context.oscillators.map((oscillator) => oscillator.type)).toEqual(
+      context.oscillators.map(() => 'square'),
+    )
+    expect(context.oscillators[0]?.frequency.value).toBe(783.99)
   })
 
   it('scales the whole chime by the volume', () => {

@@ -1,4 +1,4 @@
-import { access, mkdir, writeFile } from 'node:fs/promises'
+import { access, mkdir, rename, rm, writeFile } from 'node:fs/promises'
 import { release } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -21,6 +21,7 @@ import {
   type ReplayTarget,
 } from '@shared/ipc'
 import { MAX_LOG_ENTRIES } from '@shared/logs'
+import { CUSTOM_SOUND_EXTENSIONS } from '@shared/notification-sound'
 import {
   connectEa,
   connectEpic,
@@ -33,6 +34,7 @@ import {
 import { coalesce } from './coalesce'
 import { CookieSignIn, isBackHome } from './cookie-sign-in'
 import { type CookieSignInPage, openCookieSignInWindow } from './cookie-sign-in-window'
+import { createCustomSoundService } from './custom-sound'
 import { DataExporter } from './data-export'
 import { registerIpcHandlers, type IpcHandlers } from './ipc'
 import { DATABASE_FILE, moveLegacyData } from './legacy-data'
@@ -100,6 +102,7 @@ import {
   readOnboardingCompleted,
   readSeenReleaseNotes,
   readUpdateSettings,
+  saveCustomSoundName,
   saveEmulatorProgram,
   saveFeedbackAskAt,
   saveLogLevel,
@@ -296,11 +299,11 @@ async function start(): Promise<void> {
         : await dialog.showOpenDialog(options)
     return result.canceled ? null : (result.filePaths[0] ?? null)
   }
-  const chooseProgram = async (): Promise<string | null> => {
+  const chooseFile = async (title: string, filter: Electron.FileFilter): Promise<string | null> => {
     const options: Electron.OpenDialogOptions = {
-      title: 'Choose rpcs3.exe',
+      title,
       properties: ['openFile'],
-      filters: [{ name: 'Program', extensions: ['exe'] }],
+      filters: [filter],
     }
     const result =
       mainWindow && !mainWindow.isDestroyed()
@@ -376,7 +379,7 @@ async function start(): Promise<void> {
         () => true,
         () => false,
       ),
-    chooseFile: chooseProgram,
+    chooseFile: () => chooseFile('Choose rpcs3.exe', { name: 'Program', extensions: ['exe'] }),
     onChanged: () => void launcher.scan(),
   })
   const launcher = new LaunchService({
@@ -484,14 +487,38 @@ async function start(): Promise<void> {
       mainWindow.webContents.send(IPC.notificationsPausedChanged, paused)
     }
   }
-  const updateAndApplyNotificationSettings: IpcHandlers['updateNotificationSettings'] = (patch) => {
-    const settings = updateNotificationSettings(db, patch)
+  const publishNotificationSettings = (settings: NotificationSettings): void => {
     applyNotificationSettings(settings)
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send(IPC.notificationSettingsChanged, settings)
     }
+  }
+  const updateAndApplyNotificationSettings: IpcHandlers['updateNotificationSettings'] = (patch) => {
+    const settings = updateNotificationSettings(db, patch)
+    publishNotificationSettings(settings)
     return settings
   }
+  const customSoundFolder = join(app.getPath('userData'), 'notification-sounds')
+  const customSounds = createCustomSoundService({
+    folder: customSoundFolder,
+    chooseFile: () =>
+      chooseFile('Choose a notification sound', {
+        name: 'Sound',
+        extensions: [...CUSTOM_SOUND_EXTENSIONS],
+      }),
+    readFile: LOCAL_FILES.readBytes,
+    replaceFile: async (path, bytes) => {
+      await mkdir(customSoundFolder, { recursive: true })
+      await writeFile(`${path}.tmp`, bytes)
+      await rename(`${path}.tmp`, path)
+    },
+    deleteFile: (path) => rm(path, { force: true }),
+    saveName: (types, name) => {
+      const settings = saveCustomSoundName(db, types, name)
+      publishNotificationSettings(settings)
+      return settings
+    },
+  })
 
   const startToggle = startWithWindows(app)
 
@@ -695,6 +722,9 @@ async function start(): Promise<void> {
     getStreamOverlayStatus: () => streamOverlay.status,
     sendTestStreamToast,
     replayUnlock,
+    chooseCustomSound: (target) => customSounds.choose(target),
+    removeCustomSound: (type) => customSounds.remove(type),
+    getCustomSound: (type) => customSounds.read(type),
   })
 
   tray = createTray({

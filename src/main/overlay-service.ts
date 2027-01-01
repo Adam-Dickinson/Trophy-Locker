@@ -58,11 +58,12 @@ export class OverlayService {
         if (!this.window.isDestroyed()) this.window.hide()
       }, EXIT_ANIMATION_MS)
     }
+    const { enabled, volume, theme, customNames } = this.#settings.sound
     this.window.webContents.send(IPC.setToasts, {
       toasts,
       corner: this.#settings.corner,
       scale: TOAST_SCALE[this.#settings.size],
-      sound: this.#settings.sound,
+      sound: { enabled, volume, theme, customNames },
     })
   }
 

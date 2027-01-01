@@ -5,6 +5,13 @@ import type { EmulatorId, EmulatorProgram, InstalledEntry, PlayResult } from './
 import type { LogEntry, LogLevel, LogSettings, StartupSettings } from './logs'
 import type { AccountStatus } from './models'
 import { PLATFORMS, type Platform } from './platform'
+import type {
+  ChimeTheme,
+  CustomSoundNames,
+  CustomSoundTarget,
+  NotificationSound,
+  UnlockType,
+} from './notification-sound'
 import { DEFAULT_QUIET_HOURS, type QuietHours } from './quiet-hours'
 import type { Rarity } from './rarity'
 import type { ReleaseNote } from './release-notes'
@@ -87,6 +94,9 @@ export const IPC = {
   streamOverlayStatusChanged: 'stream:status-changed',
   sendTestStreamToast: 'stream:send-test',
   replayUnlock: 'notifications:replay-unlock',
+  chooseCustomSound: 'notifications:choose-custom-sound',
+  removeCustomSound: 'notifications:remove-custom-sound',
+  getCustomSound: 'notifications:get-custom-sound',
   dataChanged: 'data:changed',
 } as const
 
@@ -163,10 +173,7 @@ export interface NotificationSettings {
   readonly durationSec: number
   readonly minRarity: Rarity
   readonly enabledPlatforms: Readonly<Record<Platform, boolean>>
-  readonly sound: {
-    readonly enabled: boolean
-    readonly volume: number
-  }
+  readonly sound: NotificationSound
   readonly nativeInFullscreen: boolean
   readonly quietHours: QuietHours
   readonly stream: StreamOverlaySettings
@@ -182,6 +189,7 @@ export interface NotificationSettingsPatch {
   readonly sound?: {
     readonly enabled?: boolean
     readonly volume?: number
+    readonly theme?: ChimeTheme
   }
   readonly nativeInFullscreen?: boolean
   readonly quietHours?: Partial<QuietHours>
@@ -205,7 +213,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
     Platform,
     boolean
   >,
-  sound: { enabled: true, volume: 0.6 },
+  sound: { enabled: true, volume: 0.6, theme: 'classic', customNames: {} },
   nativeInFullscreen: false,
   quietHours: DEFAULT_QUIET_HOURS,
   stream: {
@@ -233,8 +241,21 @@ export interface OverlayFrame {
   readonly toasts: readonly VisibleToast[]
   readonly corner: ToastCorner
   readonly scale: number
-  readonly sound: { readonly enabled: boolean; readonly volume: number }
+  readonly sound: {
+    readonly enabled: boolean
+    readonly volume: number
+    readonly theme?: ChimeTheme
+    readonly customNames?: CustomSoundNames
+  }
 }
+
+export type CustomSoundResult =
+  | { readonly ok: true; readonly settings: NotificationSettings }
+  | {
+      readonly ok: false
+      readonly reason: 'cancelled' | 'too_large' | 'unsupported' | 'failed'
+      readonly message: string
+    }
 
 export type SyncProblemReason = 'private_profile' | 'rate_limited' | 'network' | 'other'
 
@@ -433,6 +454,9 @@ export interface TrophyLockerApi {
   getStreamOverlayStatus(): Promise<StreamOverlayStatus>
   sendTestStreamToast(): Promise<void>
   replayUnlock(target: ReplayTarget): Promise<void>
+  chooseCustomSound(target: CustomSoundTarget): Promise<CustomSoundResult>
+  removeCustomSound(type: UnlockType): Promise<NotificationSettings>
+  getCustomSound(type: UnlockType): Promise<Uint8Array | null>
   onStreamOverlayStatusChanged(listener: (status: StreamOverlayStatus) => void): () => void
   onDataChanged(listener: () => void): () => void
   onToasts(listener: (frame: OverlayFrame) => void): () => void
