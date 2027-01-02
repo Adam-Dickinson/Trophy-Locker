@@ -5,6 +5,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
   {
+    version: '1.6.0',
+    changes: [
+      'Choose how your unlocks sound. Pick from four built-in sounds: Classic, Arcade, Soft bell and Deep.',
+      'Use your own MP3, WAV or OGG files, with a different one for Common, Uncommon, Rare, Ultra Rare and Platinum, or one for all of them.',
+      'Play any of the sounds from Settings, under Sound, before you unlock something.',
+    ],
+  },
+  {
     version: '1.5.1',
     changes: [
       'Games that fail to sync no longer say “Syncing…” forever. They now say they couldn’t sync, and the Accounts screen tells you why.',
