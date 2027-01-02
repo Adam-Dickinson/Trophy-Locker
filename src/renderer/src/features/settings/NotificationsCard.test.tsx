@@ -176,7 +176,7 @@ describe('NotificationsCard', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Play a sound' }))
 
     expect(updateNotificationSettings).toHaveBeenCalledWith({
-      sound: { enabled: false, volume: 0.6 },
+      sound: { enabled: false },
     })
   })
 
@@ -187,7 +187,7 @@ describe('NotificationsCard', () => {
     fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.3' } })
 
     expect(updateNotificationSettings).toHaveBeenCalledWith({
-      sound: { enabled: true, volume: 0.3 },
+      sound: { volume: 0.3 },
     })
     expect(await screen.findByText('30%')).toBeInTheDocument()
   })

@@ -1,11 +1,12 @@
 import { useEffect, useId, useState } from 'react'
-import { LayoutDashboard, Monitor, Send, SlidersHorizontal, Sparkles, Volume2 } from 'lucide-react'
+import { LayoutDashboard, Monitor, Send, SlidersHorizontal, Sparkles } from 'lucide-react'
 import { Button } from '@/components/Button'
 import { PlatformBadge } from '@/components/PlatformBadge'
 import { Select, type SelectOption } from '@/components/Select'
 import { ToggleGroup } from '@/components/ToggleGroup'
 import { Toast } from '@/overlay/Toast'
 import { SettingCard, SettingRow, Switch } from './SettingParts'
+import { SoundSection } from './SoundSection'
 import { StreamOverlaySection } from './StreamOverlaySection'
 import { platformName } from '@shared/platform'
 import { RARITIES, RARITY_LABEL, type Rarity } from '@shared/rarity'
@@ -261,39 +262,7 @@ export function NotificationsCard() {
               </SettingRow>
             </SettingCard>
 
-            <SettingCard
-              icon={Volume2}
-              title="Sound"
-              description="A distinct chime for each rarity tier, and a bigger one for a Platinum"
-            >
-              <SettingRow label="Play a sound" description="One sound per rarity tier.">
-                <Switch
-                  label="Play a sound"
-                  on={settings.sound.enabled}
-                  onToggle={() =>
-                    void patch({ sound: { ...settings.sound, enabled: !settings.sound.enabled } })
-                  }
-                />
-              </SettingRow>
-
-              <SettingRow label="Volume">
-                <span className="w-10.5 text-right text-sm font-semibold">
-                  {Math.round(settings.sound.volume * 100)}%
-                </span>
-                <input
-                  type="range"
-                  aria-label="Volume"
-                  min={0}
-                  max={1}
-                  step={0.05}
-                  value={settings.sound.volume}
-                  onChange={(event) =>
-                    void patch({ sound: { ...settings.sound, volume: Number(event.target.value) } })
-                  }
-                  className="w-50 accent-primary"
-                />
-              </SettingRow>
-            </SettingCard>
+            <SoundSection sound={settings.sound} patch={patch} onSettings={setSettings} />
 
             <StreamOverlaySection settings={settings} patch={patch} />
           </div>

@@ -12,6 +12,7 @@ import {
   type NotificationSettings,
   type Profile,
   type StreamOverlayStatus,
+  type CustomSoundResult,
 } from '@shared/ipc'
 import { type ActivityPage, MAX_ACTIVITY_LIMIT } from '@shared/library'
 import type { LogEntry, LogLevel } from '@shared/logs'
@@ -91,6 +92,8 @@ const UPDATE_STATE: UpdateState = {
   autoCheck: true,
   dismissed: false,
 }
+
+const NO_SOUND: CustomSoundResult = { ok: false, reason: 'cancelled', message: '' }
 
 const fakes = {
   getAppInfo: vi.fn(() => ({ version: '0.1.0', schemaVersion: 2 })),
@@ -172,6 +175,9 @@ const fakes = {
   getStreamOverlayStatus: vi.fn(() => STREAM_RUNNING),
   sendTestStreamToast: vi.fn(() => Promise.resolve()),
   replayUnlock: vi.fn(),
+  chooseCustomSound: vi.fn(() => Promise.resolve(NO_SOUND)),
+  removeCustomSound: vi.fn(() => Promise.resolve(DEFAULT_NOTIFICATION_SETTINGS)),
+  getCustomSound: vi.fn(() => Promise.resolve(new Uint8Array([1, 2]))),
 }
 
 function call(channel: string, event: unknown, ...args: unknown[]): unknown {
@@ -259,6 +265,9 @@ describe('registerIpcHandlers', () => {
     IPC.getStreamOverlayStatus,
     IPC.sendTestStreamToast,
     IPC.replayUnlock,
+    IPC.chooseCustomSound,
+    IPC.removeCustomSound,
+    IPC.getCustomSound,
   ])('refuses %s from a page we did not ship', (channel) => {
     expect(() => call(channel, UNTRUSTED, { steamId: 'x', apiKey: 'y' })).toThrow(
       'Untrusted sender',
@@ -961,6 +970,37 @@ describe('notification settings handlers', () => {
     })
   })
 
+  it('passes on the chosen sound but not a file name from the page', () => {
+    call(IPC.updateNotificationSettings, TRUSTED, {
+      sound: { theme: 'bell', customNames: { rare: 'secret.txt' } },
+    })
+
+    expect(fakes.updateNotificationSettings).toHaveBeenCalledWith({ sound: { theme: 'bell' } })
+  })
+
+  it('chooses, removes and reads the custom sound of one unlock type', async () => {
+    expect(await call(IPC.chooseCustomSound, TRUSTED, 'all')).toEqual(NO_SOUND)
+    expect(await call(IPC.removeCustomSound, TRUSTED, 'rare')).toEqual(
+      DEFAULT_NOTIFICATION_SETTINGS,
+    )
+    expect(await call(IPC.getCustomSound, TRUSTED, 'platinum')).toEqual(new Uint8Array([1, 2]))
+
+    expect(fakes.chooseCustomSound).toHaveBeenCalledWith('all')
+    expect(fakes.removeCustomSound).toHaveBeenCalledWith('rare')
+    expect(fakes.getCustomSound).toHaveBeenCalledWith('platinum')
+  })
+
+  it.each([IPC.chooseCustomSound, IPC.removeCustomSound, IPC.getCustomSound])(
+    'refuses a path instead of an unlock type on %s',
+    (channel) => {
+      expect(() => call(channel, TRUSTED, '../secrets.json')).toThrow()
+
+      expect(fakes.chooseCustomSound).not.toHaveBeenCalled()
+      expect(fakes.removeCustomSound).not.toHaveBeenCalled()
+      expect(fakes.getCustomSound).not.toHaveBeenCalled()
+    },
+  )
+
   it('passes through a single platform toggle without the others', () => {
     call(IPC.updateNotificationSettings, TRUSTED, { enabledPlatforms: { xbox: false } })
 
@@ -973,6 +1013,7 @@ describe('notification settings handlers', () => {
     ['an unknown corner', { corner: 'somewhere' }],
     ['a duration out of range', { durationSec: 999 }],
     ['a volume out of range', { sound: { volume: 4 } }],
+    ['an unknown sound', { sound: { theme: 'airhorn' } }],
     ['an unknown platform key', { enabledPlatforms: { switch: true } }],
     ['a stream port below 1024', { stream: { port: 80 } }],
     ['a stream port above 65535', { stream: { port: 70000 } }],

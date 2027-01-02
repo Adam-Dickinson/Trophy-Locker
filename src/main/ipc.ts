@@ -24,6 +24,7 @@ import {
   type ArtworkSettings,
   type ChooseEmulatorFolderResult,
   type ConnectResult,
+  type CustomSoundResult,
   type DisconnectInput,
   type DisplayInfo,
   type EaConnectInput,
@@ -62,6 +63,13 @@ import {
 import type { EmulatorId, EmulatorProgram, InstalledEntry, PlayResult } from '@shared/launch'
 import { PLATFORMS } from '@shared/platform'
 import { MINUTES_PER_DAY } from '@shared/quiet-hours'
+import {
+  CHIME_THEMES,
+  CUSTOM_SOUND_TARGETS,
+  UNLOCK_TYPES,
+  type CustomSoundTarget,
+  type UnlockType,
+} from '@shared/notification-sound'
 import { RARITIES } from '@shared/rarity'
 import type { ReleaseNote } from '@shared/release-notes'
 import type { UpdateState } from '@shared/updates'
@@ -137,6 +145,9 @@ export interface IpcHandlers {
   getStreamOverlayStatus(): StreamOverlayStatus
   sendTestStreamToast(): Promise<void>
   replayUnlock(target: ReplayTarget): void
+  chooseCustomSound(target: CustomSoundTarget): Promise<CustomSoundResult>
+  removeCustomSound(type: UnlockType): Promise<NotificationSettings>
+  getCustomSound(type: UnlockType): Promise<Uint8Array | null>
 }
 
 const logLevelSchema = z.enum(LOG_LEVELS)
@@ -218,6 +229,9 @@ const enabledPlatformsPatchSchema = z
   .object(Object.fromEntries(PLATFORMS.map((platform) => [platform, z.boolean().optional()])))
   .strict()
 
+const unlockTypeSchema = z.enum(UNLOCK_TYPES)
+const customSoundTargetSchema = z.enum(CUSTOM_SOUND_TARGETS)
+
 const notificationSettingsPatchSchema = z.object({
   corner: z.enum(TOAST_CORNERS).optional(),
   monitor: z.union([z.literal('primary'), z.number().int().nonnegative()]).optional(),
@@ -226,7 +240,11 @@ const notificationSettingsPatchSchema = z.object({
   minRarity: z.enum(RARITIES).optional(),
   enabledPlatforms: enabledPlatformsPatchSchema.optional(),
   sound: z
-    .object({ enabled: z.boolean().optional(), volume: z.number().min(0).max(1).optional() })
+    .object({
+      enabled: z.boolean().optional(),
+      volume: z.number().min(0).max(1).optional(),
+      theme: z.enum(CHIME_THEMES).optional(),
+    })
     .optional(),
   nativeInFullscreen: z.boolean().optional(),
   quietHours: z
@@ -723,6 +741,21 @@ export function registerIpcHandlers(handlers: IpcHandlers): void {
   ipcMain.handle(IPC.sendTestStreamToast, (event) => {
     if (!isTrustedSender(event)) throw new Error('Untrusted sender')
     return handlers.sendTestStreamToast()
+  })
+
+  ipcMain.handle(IPC.chooseCustomSound, (event, target: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    return handlers.chooseCustomSound(customSoundTargetSchema.parse(target))
+  })
+
+  ipcMain.handle(IPC.removeCustomSound, (event, type: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    return handlers.removeCustomSound(unlockTypeSchema.parse(type))
+  })
+
+  ipcMain.handle(IPC.getCustomSound, (event, type: unknown) => {
+    if (!isTrustedSender(event)) throw new Error('Untrusted sender')
+    return handlers.getCustomSound(unlockTypeSchema.parse(type))
   })
 
   ipcMain.handle(IPC.replayUnlock, (event, target: unknown) => {

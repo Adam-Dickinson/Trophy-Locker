@@ -100,6 +100,11 @@ export function fakeApi(overrides: Partial<TrophyLockerApi> = {}): TrophyLockerA
     getStreamOverlayStatus: vi.fn().mockResolvedValue({ state: 'off', url: null, message: null }),
     sendTestStreamToast: vi.fn().mockResolvedValue(undefined),
     replayUnlock: vi.fn().mockResolvedValue(undefined),
+    chooseCustomSound: vi
+      .fn()
+      .mockResolvedValue({ ok: false, reason: 'cancelled', message: 'No file was chosen.' }),
+    removeCustomSound: vi.fn().mockResolvedValue(DEFAULT_NOTIFICATION_SETTINGS),
+    getCustomSound: vi.fn().mockResolvedValue(null),
     onStreamOverlayStatusChanged: vi.fn(() => () => {}),
     ...overrides,
   }

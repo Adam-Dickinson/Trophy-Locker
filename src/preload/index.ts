@@ -104,6 +104,9 @@ const api: TrophyLockerApi = {
   getStreamOverlayStatus: () => ipcRenderer.invoke(IPC.getStreamOverlayStatus),
   sendTestStreamToast: () => ipcRenderer.invoke(IPC.sendTestStreamToast),
   replayUnlock: (target) => ipcRenderer.invoke(IPC.replayUnlock, target),
+  chooseCustomSound: (target) => ipcRenderer.invoke(IPC.chooseCustomSound, target),
+  removeCustomSound: (type) => ipcRenderer.invoke(IPC.removeCustomSound, type),
+  getCustomSound: (type) => ipcRenderer.invoke(IPC.getCustomSound, type),
   onStreamOverlayStatusChanged: (listener) => {
     const handler = (_event: IpcRendererEvent, status: StreamOverlayStatus): void =>
       listener(status)

@@ -103,7 +103,7 @@ describe('OverlayApp', () => {
 
     act(() => deliver(frame([toast(1, 'First')], { sound: { enabled: true, volume: 0.6 } })))
 
-    expect(playChime).toHaveBeenCalledExactlyOnceWith('rare', 0.6)
+    expect(playChime).toHaveBeenCalledExactlyOnceWith('rare', 0.6, 'classic')
   })
 
   it('plays the platinum chime for a platinum, whatever its rarity', () => {
@@ -117,7 +117,17 @@ describe('OverlayApp', () => {
       ),
     )
 
-    expect(playChime).toHaveBeenCalledExactlyOnceWith('platinum', 0.6)
+    expect(playChime).toHaveBeenCalledExactlyOnceWith('platinum', 0.6, 'classic')
+  })
+
+  it('plays the chosen sound', () => {
+    render(<OverlayApp />)
+
+    act(() =>
+      deliver(frame([toast(1, 'First')], { sound: { enabled: true, volume: 0.6, theme: 'deep' } })),
+    )
+
+    expect(playChime).toHaveBeenCalledExactlyOnceWith('rare', 0.6, 'deep')
   })
 
   it('does not play a chime when sound is disabled', () => {
@@ -157,6 +167,6 @@ describe('OverlayApp', () => {
     )
 
     expect(playChime).toHaveBeenCalledTimes(2)
-    expect(playChime).toHaveBeenNthCalledWith(2, 'rare', 0.6)
+    expect(playChime).toHaveBeenNthCalledWith(2, 'rare', 0.6, 'classic')
   })
 })

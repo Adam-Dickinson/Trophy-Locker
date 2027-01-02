@@ -6,7 +6,7 @@ import {
   type OverlayFrame,
   type ToastCorner,
 } from '@shared/ipc'
-import { playChime } from './chime'
+import { playNotificationSound } from './notification-sound'
 import { Toast } from './Toast'
 
 const CORNER_ALIGN: Readonly<Record<ToastCorner, string>> = {
@@ -41,7 +41,7 @@ export function OverlayApp({ subscribe }: OverlayAppProps = {}) {
     if (!frame.sound.enabled) return
     for (const toast of frame.toasts) {
       if (!wasShown.has(toast.id)) {
-        playChime(toast.platinum ? 'platinum' : toast.rarity, frame.sound.volume)
+        void playNotificationSound(toast.platinum ? 'platinum' : toast.rarity, frame.sound)
       }
     }
   }, [frame])

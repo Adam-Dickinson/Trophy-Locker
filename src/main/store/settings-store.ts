@@ -13,6 +13,7 @@ import type { EmulatorId } from '@shared/launch'
 import { LOG_LEVELS, type LogLevel } from '@shared/logs'
 import { PLATFORMS } from '@shared/platform'
 import { MINUTES_PER_DAY } from '@shared/quiet-hours'
+import { CHIME_THEMES, UNLOCK_TYPES, type UnlockType } from '@shared/notification-sound'
 import { RARITIES } from '@shared/rarity'
 import type { UpdateSettings } from '@shared/updates'
 
@@ -33,7 +34,12 @@ const notificationSettingsSchema = z.object({
   durationSec: z.number().min(1).max(30),
   minRarity: z.enum(RARITIES),
   enabledPlatforms: z.partialRecord(z.enum(PLATFORMS), z.boolean()),
-  sound: z.object({ enabled: z.boolean(), volume: z.number().min(0).max(1) }),
+  sound: z.object({
+    enabled: z.boolean(),
+    volume: z.number().min(0).max(1),
+    theme: z.enum(CHIME_THEMES).catch('classic'),
+    customNames: z.partialRecord(z.enum(UNLOCK_TYPES), z.string()).catch({}),
+  }),
   nativeInFullscreen: z.boolean().optional().catch(undefined),
   quietHours: z
     .object({
@@ -131,6 +137,25 @@ export function updateNotificationSettings(
       ...patch.stream,
       sound: { ...current.stream.sound, ...patch.stream?.sound },
     },
+  }
+  saveNotificationSettings(db, settings)
+  return settings
+}
+
+export function saveCustomSoundName(
+  db: DatabaseSync,
+  types: readonly UnlockType[],
+  name: string | null,
+): NotificationSettings {
+  const current = readNotificationSettings(db)
+  const customNames = { ...current.sound.customNames }
+  for (const type of types) {
+    if (name === null) delete customNames[type]
+    else customNames[type] = name
+  }
+  const settings: NotificationSettings = {
+    ...current,
+    sound: { ...current.sound, customNames },
   }
   saveNotificationSettings(db, settings)
   return settings

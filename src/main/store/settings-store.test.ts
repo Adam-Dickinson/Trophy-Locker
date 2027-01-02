@@ -18,6 +18,7 @@ import {
   saveOnboardingCompleted,
   saveUpdateSettings,
   saveProfileName,
+  saveCustomSoundName,
   updateNotificationSettings,
 } from './settings-store'
 
@@ -106,7 +107,47 @@ describe('notification settings', () => {
   it('merges a sound patch without dropping the volume', () => {
     updateNotificationSettings(db, { sound: { enabled: false } })
 
-    expect(readNotificationSettings(db).sound).toEqual({ enabled: false, volume: 0.6 })
+    expect(readNotificationSettings(db).sound).toEqual({
+      enabled: false,
+      volume: 0.6,
+      theme: 'classic',
+      customNames: {},
+    })
+  })
+
+  it('keeps settings saved before the sound choice existed, with the Classic sound', () => {
+    db.prepare('INSERT INTO setting (key, value) VALUES (?, ?)').run(
+      'notifications.settings',
+      JSON.stringify({
+        ...DEFAULT_NOTIFICATION_SETTINGS,
+        corner: 'top-left',
+        sound: { enabled: true, volume: 0.2 },
+      }),
+    )
+
+    expect(readNotificationSettings(db)).toEqual({
+      ...DEFAULT_NOTIFICATION_SETTINGS,
+      corner: 'top-left',
+      sound: { enabled: true, volume: 0.2, theme: 'classic', customNames: {} },
+    })
+  })
+
+  it('keeps a custom sound per unlock type, whatever the built-in sound is', () => {
+    saveCustomSoundName(db, ['rare'], 'rare.mp3')
+    saveCustomSoundName(db, ['platinum'], 'victory.mp3')
+    updateNotificationSettings(db, { sound: { theme: 'deep' } })
+
+    expect(readNotificationSettings(db).sound).toMatchObject({
+      theme: 'deep',
+      customNames: { rare: 'rare.mp3', platinum: 'victory.mp3' },
+    })
+  })
+
+  it('saves one name for several unlock types and removes only the one asked for', () => {
+    saveCustomSoundName(db, ['common', 'rare'], 'same.mp3')
+    saveCustomSoundName(db, ['common'], null)
+
+    expect(readNotificationSettings(db).sound.customNames).toEqual({ rare: 'same.mp3' })
   })
 
   it('starts with the stream overlay off on port 47821 with the chime on', () => {

@@ -114,7 +114,7 @@ describe('OverlayService', () => {
       ...DEFAULT_NOTIFICATION_SETTINGS,
       corner: 'top-left',
       size: 'small',
-      sound: { enabled: false, volume: 0.2 },
+      sound: { enabled: false, volume: 0.2, theme: 'bell', customNames: { rare: 'mine.mp3' } },
     }
 
     await overlay.display([toast(1)])
@@ -123,7 +123,7 @@ describe('OverlayService', () => {
       toasts: [toast(1)],
       corner: 'top-left',
       scale: 0.85,
-      sound: { enabled: false, volume: 0.2 },
+      sound: { enabled: false, volume: 0.2, theme: 'bell', customNames: { rare: 'mine.mp3' } },
     })
   })
 

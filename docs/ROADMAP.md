@@ -160,3 +160,8 @@ Not in v1 ([ADR-0006](adr/0006-v1-provider-scope.md); shadPS4 and RPCS3 moved in
 | Local file formats change (Steam's stats files) | Parser breakage | Pinned fixtures, defensive parsing, version detection |
 | ToS concerns for unofficial providers | Legal/ban risk for users | Opt-in with warnings, tokens only, no game injection |
 | First-sync toast flood | Terrible UX | Baseline rule (F-16), burst collapsing |
+
+## Notification sound (issue #91)
+
+- [x] Choose between four built-in sounds (Classic, Arcade, Soft bell, Deep), with your own MP3, WAV or OGG for any unlock type or one for all, and Play on each (F-47). Checked in the built app with WAVs, a broken file and a real overlay toast; choosing a file checked by the owner
+- [ ] Maybe: use the chosen sounds on the stream overlay too
